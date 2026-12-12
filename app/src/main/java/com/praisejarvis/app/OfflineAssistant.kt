@@ -36,9 +36,19 @@ class OfflineAssistant(
     private val mainHandler = Handler(Looper.getMainLooper())
     @Volatile private var ready = false
     @Volatile private var downloading = false
+    @Volatile private var closed = false
     private var engine: Engine? = null
     private var conversation: Conversation? = null
     private val modelFile = File(filesDir, MODEL_NAME)
+
+    init {
+        // A previously verified model remains installed across app launches.
+        if (modelFile.isFile && modelFile.length() in MIN_MODEL_BYTES..MAX_MODEL_BYTES) {
+            downloading = true
+            publish("Offline model found. Initialising on-device AI…", false)
+            engineExecutor.execute { if (!closed) initialiseEngine() }
+        }
+    }
 
     val isReady: Boolean get() = ready
     val isDownloading: Boolean get() = downloading
@@ -48,7 +58,7 @@ class OfflineAssistant(
     }
 
     fun downloadAndLoad() {
-        if (ready || downloading) return
+        if (closed || ready || downloading) return
         downloading = true
         publish("Preparing offline AI download…", false)
         downloadExecutor.execute {
@@ -113,12 +123,13 @@ class OfflineAssistant(
                     if (modelFile.exists()) modelFile.delete()
                     if (!partial.renameTo(modelFile)) throw IllegalStateException("Could not save the model in app storage.")
                 }
+                if (closed) return@execute
                 publish("Model downloaded. Initialising on-device AI…", false)
-                engineExecutor.execute { initialiseEngine() }
+                engineExecutor.execute { if (!closed) initialiseEngine() }
             } catch (error: Exception) {
                 partial.delete()
                 downloading = false
-                publish("Offline AI download failed: ${error.message ?: "unknown error"}. You can retry.", false)
+                if (!closed) publish("Offline AI download failed: ${error.message ?: "unknown error"}. You can retry.", false)
             }
         }
     }
@@ -156,7 +167,7 @@ class OfflineAssistant(
     }
 
     fun send(message: String, language: String, onReply: (String) -> Unit) {
-        if (!ready) return
+        if (closed || !ready) return
         engineExecutor.execute {
             try {
                 val prompt = "Reply in $language unless I request another language.\n\n$message"
@@ -169,7 +180,10 @@ class OfflineAssistant(
     }
 
     fun close() {
+        if (closed) return
+        closed = true
         ready = false
+        downloading = false
         downloadExecutor.shutdownNow()
         engineExecutor.execute {
             try { conversation?.close() } catch (_: Exception) {}
