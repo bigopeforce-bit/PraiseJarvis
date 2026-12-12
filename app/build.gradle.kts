@@ -6,7 +6,7 @@ plugins {
 android {
     namespace = "com.praisejarvis.app"
     compileSdk = 35
-    defaultConfig { applicationId = "com.praisejarvis.app"; minSdk = 29; targetSdk = 35; versionCode = 11; versionName = "1.1.1" }
+    defaultConfig { applicationId = "com.praisejarvis.app"; minSdk = 29; targetSdk = 35; versionCode = 12; versionName = "1.2.0" }
     buildTypes { release { isMinifyEnabled = false } }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }
@@ -23,5 +23,6 @@ dependencies {
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.material3:material3")
     implementation("com.google.mlkit:text-recognition:16.0.1")
+    implementation("com.google.ai.edge.litertlm:litertlm-android:0.18.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
