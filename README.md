@@ -2,7 +2,7 @@
 
 Standalone native Android AI assistant. Minimum Android 10 (API 29).
 
-## Current implementation (1.2.0 development line)
+## Current implementation (1.3.0 development line)
 
 - Kotlin + Jetpack Compose command-center interface.
 - Animated OpenGL ES robotic avatar with improved mesh geometry and armor detailing, in-app and draggable floating overlay (requires Android's display-over-other-apps permission).
@@ -11,8 +11,8 @@ Standalone native Android AI assistant. Minimum Android 10 (API 29).
 - Free anonymous AI chat through the community-run AI Horde OpenAI-compatible endpoint. No user account, API key, payment or separate backend deployment is required.
 - AI Horde anonymous requests have the lowest queue priority. Volunteer model availability and response times vary; requests can be delayed or unavailable. Do not send sensitive or confidential information to this public service.
 - Up to 20 recent conversation messages are stored locally on the device. A Clear Memory control erases this chat history.
-- Optional screen-text awareness uses Android Accessibility only after the user enables it in Android settings and switches on Screen Text in the app. A short snapshot is stored locally. A fresh snapshot is required and it is sent to the AI only after the user taps Ask About Screen. Turning the switch off clears the snapshot.
-- Accessibility screen reading is read-only: it does not click, type, or execute actions in other apps. Local shortcuts can open common Android settings, camera, dialler, and installed apps by display name where Android package visibility permits.
+- Optional screen awareness combines Android Accessibility text snapshots, user-consented MediaProjection capture, on-device Latin OCR, and on-device ML Kit image labels (up to eight coarse categories). The captured PNG and analysis remain in app-private storage. Text and labels are sent to the AI only after the user taps Ask About Screen; disabling Screen Text clears the stored capture and analysis. Image labels are approximate categories, not full visual reasoning or a vision-language model.
+- Accessibility actions are limited to user-confirmed single steps: tap a visible labelled clickable control, fill a visible non-password field, or scroll once. The request expires after 30 seconds and targets another app; it requires the user to enable the PraiseJarvis Accessibility service. Many custom controls do not expose usable labels, so actions can fail safely. Local shortcuts can open common Android settings, camera, dialler, and installed apps by display name where Android package visibility permits.
 - Optional on-device text AI integration uses LiteRT-LM 0.18.0 and the Apache-2.0 Qwen3-0.6B model. The app offers a user-triggered model download (about 614 MB), verifies the pinned SHA-256 checksum, stores the model in app-private storage, and initialises inference on a background executor. Once initialised, chat is routed locally and spoken through Android TTS; otherwise the existing anonymous AI Horde path remains available. This text model is not a vision model. Device RAM, storage, CPU performance and Android/OEM compatibility affect whether it can initialise and respond.
 
 ## Build
@@ -22,7 +22,7 @@ Open this repository in Android Studio and build the app debug variant, or use t
 ## Remaining development
 
 - Replace the procedural avatar with a detailed, rigged humanoid 3D asset and richer animation/expression states.
-- Extend MediaProjection/OCR into fuller visual screen understanding; the offline Qwen text model does not accept images.
+- Extend coarse on-device image labels into fuller visual screen understanding; the offline Qwen text model does not accept images.
 - Scoped Android action intents: confirmed dialler prefill, SMS composer prefill, alarm editor and calendar event draft. These hand off to Android system apps; the user reviews and completes calls, messages, alarms and events. Local shortcuts also open apps and settings screens.
 - Improve voice activity feedback, interruption handling, and language fallback.
 - Add automated tests and physical-device compatibility testing across Android 10+.
@@ -50,6 +50,12 @@ The command console and speech path recognise `call <number>`, `text <number> sa
 
 When Screen Text is switched off, PraiseJarvis now deletes its last captured PNG and clears the local OCR text and timestamps. Screen captures are not retained after the user disables the feature.
 
+
+## 1.3.0 visual awareness and confirmed accessibility update
+
+- Adds on-device ML Kit image labeling alongside OCR after a user-consented screen capture. Coarse labels are shared with AI only after the explicit Ask About Screen action.
+- Adds explicitly confirmed single-step accessibility actions for visible controls, non-password text fields and scrolling. Actions expire after 30 seconds and are never run against PraiseJarvis itself.
+- Improves procedural avatar assembly and whole-body rotation; the avatar remains a placeholder, not a detailed rigged humanoid.
 
 ## 1.2.0 offline AI development update
 
