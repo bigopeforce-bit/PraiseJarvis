@@ -277,6 +277,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
             offline.send(message, languageName) { reply ->
                 onBusy(false)
                 onResult("OFFLINE AI • PRIVATE ON-DEVICE", reply)
+                speak(reply)
             }
             return
         }
