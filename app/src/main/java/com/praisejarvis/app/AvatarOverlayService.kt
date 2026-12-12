@@ -66,6 +66,7 @@ class AvatarOverlayService : LifecycleService() {
     override fun onCreate() {
         super.onCreate()
         if (!Settings.canDrawOverlays(this)) { stopSelf(); return }
+        isRunning = true
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         val type = if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE
         val layout = WindowManager.LayoutParams(
@@ -114,7 +115,8 @@ class AvatarOverlayService : LifecycleService() {
             view.disposeComposition()
         }
         overlayView = null
-        if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE) else stopForeground(true)
+        isRunning = false
+        if (Build.VERSION.SDK_INT >= 24 stopForeground(STOP_FOREGROUND_REMOVE) else stopForeground(true)
         super.onDestroy()
     }
 
@@ -125,5 +127,7 @@ class AvatarOverlayService : LifecycleService() {
         const val EXTRA_STATE = "state"
         private const val CHANNEL = "praisejarvis_floating_avatar"
         private const val NOTIFICATION_ID = 73
+        @Volatile var isRunning: Boolean = false
+            private set
     }
 }
