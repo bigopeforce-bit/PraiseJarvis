@@ -185,7 +185,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                     feedback = "Conversation memory cleared from this device."
                 },
                 onToggleOverlay = {
-                    if (Settings.canDrawOverlays(this)) ContextCompat.startForegroundService(this, Intent(this, AvatarOverlayService::class.java))
+                    if (Settings.canDrawOverlays(this)) { if (AvatarOverlayService.isRunning) stopService(Intent(this, AvatarOverlayService::class.java)) else ContextCompat.startForegroundService(this, Intent(this, AvatarOverlayService::class.java)) }
                     else startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
                 },
                 onMicClick = {
