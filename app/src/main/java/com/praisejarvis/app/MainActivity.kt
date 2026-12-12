@@ -365,22 +365,14 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
 
     private fun runSafeDeviceShortcut(message: String): String? {
         val normalized = message.trim().lowercase(Locale.ROOT)
-        val intent = when (normalized) {
-            "open settings", "open phone settings", "show settings" -> Intent(Settings.ACTION_SETTINGS)
-            "open wifi settings", "open wi-fi settings" -> Intent(Settings.ACTION_WIFI_SETTINGS)
-            "open bluetooth settings" -> Intent(Settings.ACTION_BLUETOOTH_SETTINGS)
-            "open sound settings" -> Intent(Settings.ACTION_SOUND_SETTINGS)
-            "open display settings" -> Intent(Settings.ACTION_DISPLAY_SETTINGS)
-            "open camera", "launch camera" -> Intent("android.media.action.IMAGE_CAPTURE")
-            "open dialer", "open phone", "open phone app" -> Intent(Intent.ACTION_DIAL)
-            else -> null
-        }
         val navigation = Regex("^\\s*(?:navigate to|directions to|map)\\s+(.+?)\\s*$", RegexOption.IGNORE_CASE).matchEntire(message)
         if (navigation != null) {
             val destination = navigation.groupValues[1].trim()
             val mapIntent = Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(destination)))
-            return try { startActivity(mapIntent); "Opened Android Maps for $destination. Review the route before starting navigation." }
-            catch (_: Exception) { "No compatible maps app could open the requested destination." }
+            return try {
+                startActivity(mapIntent)
+                "Opened Android Maps for $destination. Review the route before starting navigation."
+            } catch (_: Exception) { "No compatible maps app could open the requested destination." }
         }
         val webSearch = Regex("^\\s*(?:search web for|google)\\s+(.+?)\\s*$", RegexOption.IGNORE_CASE).matchEntire(message)
         if (webSearch != null) {
@@ -398,8 +390,8 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
             "open camera", "launch camera" -> Intent("android.media.action.IMAGE_CAPTURE")
             "open dialer", "open phone", "open phone app" -> Intent(Intent.ACTION_DIAL)
             else -> {
-                val appRequest = Regex("^\\s*(?:open|launch|start)\\s+(.+?)\\s*$", RegexOption.IGNORE_CASE).matchEntire(message)?.groupValues?.get(1)
-                    ?: return null
+                val appRequest = Regex("^\\s*(?:open|launch|start)\\s+(.+?)\\s*$", RegexOption.IGNORE_CASE)
+                    .matchEntire(message)?.groupValues?.get(1) ?: return null
                 val installed = packageManager.getInstalledApplications(PackageManager.GET_META_DATA)
                 val match = installed.firstOrNull { app ->
                     packageManager.getApplicationLabel(app).toString().equals(appRequest, ignoreCase = true)
