@@ -339,7 +339,24 @@ fun PraiseJarvisScreen(
             Text("YOUR PERSONAL AI. YOUR ANDROID. YOUR JARVIS.", color = Color.LightGray, fontSize = 9.sp, letterSpacing = 1.sp)
             Spacer(Modifier.height(36.dp))
             AndroidView(factory = { context -> JarvisAvatarView(context) }, modifier = Modifier.fillMaxWidth().height(280.dp))
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(18.dp))
+            Surface(color = Color(0xFF102235), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(14.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.weight(1f)) {
+                            Text("SCREEN TEXT AWARENESS", color = Cyan, fontSize = 11.sp, letterSpacing = 1.sp)
+                            Text("Read-only • stays on device until you ask", color = Color(0xFFB9C9D8), fontSize = 10.sp)
+                        }
+                        Switch(checked = screenReading, onCheckedChange = { screenReading = it; onScreenToggle(it) })
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        OutlinedButton(onClick = onScreenSettings, modifier = Modifier.weight(1f)) { Text("ACCESSIBILITY SETUP", fontSize = 10.sp) }
+                        Button(onClick = onAskAboutScreen, modifier = Modifier.weight(1f), enabled = screenReading) { Text("ASK ABOUT SCREEN", fontSize = 10.sp) }
+                    }
+                    Text("Enable the Android Accessibility service first. Password fields are excluded. Nothing is sent until you tap Ask About Screen.", color = Color(0xFF91A8B9), fontSize = 10.sp)
+                }
+            }
+            Spacer(Modifier.height(16.dp))
             Text(status, color = Cyan, fontSize = 12.sp, letterSpacing = 3.sp)
             Spacer(Modifier.height(12.dp))
             Text(feedback, color = Color.White, fontSize = 16.sp)
