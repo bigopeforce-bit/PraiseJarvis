@@ -27,3 +27,12 @@ Open this repository in Android Studio and build the app debug variant, or use t
 - Improve voice activity feedback, interruption handling, and language fallback.
 - Add automated tests and physical-device compatibility testing across Android 10+.
 - Add an on-device/offline assistant fallback beyond basic UI behavior. The current AI conversation requires an internet connection.
+
+
+## 0.9.0 screen capture update
+
+- Added a user-consented Android MediaProjection flow for a single screen-frame capture.
+- Capture runs in a foreground service with the system's screen-sharing consent dialog and visible notification.
+- The captured PNG is stored in PraiseJarvis app-private storage; it is not automatically uploaded or sent to the AI provider.
+- The existing Accessibility service remains a separate opt-in text snapshot feature. Visual image understanding and sending a captured frame to a vision model are not included yet.
+- This release does not yet include a production-grade rigged humanoid character, comprehensive phone automation, or a bundled offline language model.
