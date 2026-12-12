@@ -39,6 +39,10 @@ class AvatarOverlayService : LifecycleService() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (!Settings.canDrawOverlays(this)) {
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
         ensureForegroundNotification()
         return super.onStartCommand(intent, flags, startId)
     }
