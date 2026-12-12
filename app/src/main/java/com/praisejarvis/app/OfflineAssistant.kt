@@ -106,7 +106,7 @@ class OfflineAssistant(
                             digest.update(buffer, 0, count)
                         }
                     }
-                    val actualHash = digest.digest().joinToString("") { "%02x".format(it) }
+                    val actualHash = digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }
                     if (!actualHash.equals(MODEL_SHA256, ignoreCase = true)) {
                         throw IllegalStateException("Model checksum mismatch. The download was rejected.")
                     }
