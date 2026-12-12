@@ -27,50 +27,163 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.nio.charset.StandardCharsets
 import java.util.Locale
+import java.util.concurrent.Executors
 
 class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
     private var speechRecognizer: SpeechRecognizer? = null
     private var textToSpeech: TextToSpeech? = null
     private var speakReady = false
     private var speechCallback: ((String) -> Unit)? = null
-    private var permissionLauncher: androidx.activity.result.ActivityResultLauncher<String>? = null
+    private val networkExecutor = Executors.newSingleThreadExecutor()
+    private var previousResponseId: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         textToSpeech = TextToSpeech(this, this)
-        permissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        val permissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             if (granted) beginListening() else speechCallback?.invoke("Microphone permission was not granted.")
         }
+        val preferences = getSharedPreferences("praisejarvis", MODE_PRIVATE)
         setContent {
             var command by remember { mutableStateOf("") }
+            var endpoint by remember { mutableStateOf(preferences.getString("backend_url", "") ?: "") }
             var status by remember { mutableStateOf("SYSTEM STANDBY") }
-            var feedback by remember { mutableStateOf("Good day. PraiseJarvis interface initialized.") }
+            var feedback by remember { mutableStateOf("Good day. PraiseJarvis is ready. Configure your secure AI server to begin.") }
+            var busy by remember { mutableStateOf(false) }
+            var showSettings by remember { mutableStateOf(false) }
 
             PraiseJarvisScreen(
                 command = command,
                 onCommandChange = { command = it },
+                endpoint = endpoint,
+                onEndpointChange = { endpoint = it },
                 status = status,
                 feedback = feedback,
+                busy = busy,
+                onSettings = { showSettings = true },
+                onSaveEndpoint = {
+                    val cleaned = endpoint.trim().trimEnd('/')
+                    endpoint = cleaned
+                    preferences.edit().putString("backend_url", cleaned).apply()
+                    previousResponseId = null
+                    showSettings = false
+                    status = if (cleaned.isBlank()) "AI NOT CONFIGURED" else "BACKEND URL SAVED"
+                    feedback = if (cleaned.isBlank()) "Add your HTTPS backend address in Settings to enable cloud intelligence." else "Server address saved. Send a message to test the connection."
+                },
                 onMicClick = {
                     speechCallback = { recognized ->
                         command = recognized
-                        status = "COMMAND RECEIVED"
-                        feedback = respondTo(recognized)
-                        speak(feedback)
+                        sendToAssistant(recognized, endpoint, { busy = it }, { newStatus, reply ->
+                            status = newStatus
+                            feedback = reply
+                            if (newStatus == "AI ONLINE") speak(reply)
+                        })
                     }
                     val permission = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
                     if (permission == PackageManager.PERMISSION_GRANTED) beginListening()
-                    else permissionLauncher?.launch(Manifest.permission.RECORD_AUDIO)
+                    else permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
                 },
                 onSend = {
-                    if (command.isNotBlank()) {
-                        status = "COMMAND RECEIVED"
-                        feedback = respondTo(command)
-                        speak(feedback)
+                    if (command.isNotBlank() && !busy) {
+                        val outgoing = command.trim()
+                        sendToAssistant(outgoing, endpoint, { busy = it }, { newStatus, reply ->
+                            status = newStatus
+                            feedback = reply
+                            if (newStatus == "AI ONLINE") speak(reply)
+                        })
                     }
                 }
             )
+            if (showSettings) {
+                AlertDialog(
+                    onDismissRequest = { showSettings = false },
+                    title = { Text("AI SERVER SETTINGS") },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Enter your deployed HTTPS backend address. Do not paste an OpenAI API key here.")
+                            OutlinedTextField(
+                                value = endpoint,
+                                onValueChange = { endpoint = it },
+                                label = { Text("Backend URL") },
+                                placeholder = { Text("https://your-server.example.com") },
+                                singleLine = true
+                            )
+                        }
+                    },
+                    confirmButton = { TextButton(onClick = { 
+                        val valid = endpoint.isBlank() || (endpoint.startsWith("https://") && !endpoint.contains(" "))
+                        if (valid) {
+                            val cleaned = endpoint.trim().trimEnd('/')
+                            endpoint = cleaned
+                            preferences.edit().putString("backend_url", cleaned).apply()
+                            previousResponseId = null
+                            showSettings = false
+                            status = if (cleaned.isBlank()) "AI NOT CONFIGURED" else "BACKEND URL SAVED"
+                            feedback = "Server address saved. Send a message to test the connection."
+                        } else {
+                            status = "INVALID SERVER ADDRESS"
+                            feedback = "Use a valid HTTPS backend address."
+                        }
+                    }) { Text("SAVE") } },
+                    dismissButton = { TextButton(onClick = { showSettings = false }) { Text("CANCEL") } }
+                )
+            }
+        }
+    }
+
+    private fun sendToAssistant(
+        message: String,
+        endpoint: String,
+        onBusy: (Boolean) -> Unit,
+        onResult: (String, String) -> Unit
+    ) {
+        if (endpoint.isBlank()) {
+            onResult("AI NOT CONFIGURED", "Your command was received, but cloud AI is not connected. Open Settings and add the HTTPS backend address after deployment.")
+            return
+        }
+        if (!endpoint.startsWith("https://")) {
+            onResult("SECURITY CHECK", "For your protection, PraiseJarvis only sends AI requests to an HTTPS backend.")
+            return
+        }
+        onBusy(true)
+        onResult("CONNECTING TO AI", "Sending your request securely to the PraiseJarvis AI server…")
+        networkExecutor.execute {
+            try {
+                val connection = (URL("$endpoint/chat").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    connectTimeout = 15000
+                    readTimeout = 45000
+                    doOutput = true
+                    setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                    setRequestProperty("Accept", "application/json")
+                }
+                val payload = JSONObject().put("message", message)
+                previousResponseId?.let { payload.put("previousResponseId", it) }
+                connection.outputStream.use { it.write(payload.toString().toByteArray(StandardCharsets.UTF_8)) }
+                val code = connection.responseCode
+                val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+                val body = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                connection.disconnect()
+                if (code !in 200..299) throw IllegalStateException("AI server returned HTTP $code")
+                val json = JSONObject(body)
+                val reply = json.optString("reply").ifBlank { "The AI server returned an empty response." }
+                val responseId = json.optString("responseId")
+                if (responseId.isNotBlank()) previousResponseId = responseId
+                runOnUiThread {
+                    onBusy(false)
+                    onResult("AI ONLINE", reply)
+                }
+            } catch (error: Exception) {
+                runOnUiThread {
+                    onBusy(false)
+                    onResult("AI CONNECTION ERROR", error.message ?: "Could not reach the AI server. Check your connection and server URL.")
+                }
+            }
         }
     }
 
@@ -87,9 +200,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                 override fun onRmsChanged(rmsdB: Float) {}
                 override fun onBufferReceived(buffer: ByteArray?) {}
                 override fun onEndOfSpeech() {}
-                override fun onError(error: Int) {
-                    speechCallback?.invoke("I couldn't hear that clearly. Please try again.")
-                }
+                override fun onError(error: Int) { speechCallback?.invoke("I couldn't hear that clearly. Please try again.") }
                 override fun onResults(results: Bundle?) {
                     val words = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                     speechCallback?.invoke(words?.firstOrNull() ?: "I didn't catch that.")
@@ -100,26 +211,8 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
             val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault())
-                putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             }
             recognizer.startListening(intent)
-        }
-    }
-
-    private fun respondTo(command: String): String {
-        val normalized = command.lowercase(Locale.getDefault())
-        return when {
-            normalized.contains("hello") || normalized.contains("good morning") ||
-                normalized.contains("good afternoon") || normalized.contains("good evening") ->
-                "Hello. PraiseJarvis local voice interface is responding."
-            normalized.contains("your name") || normalized.contains("who are you") ->
-                "I am PraiseJarvis, your personal Android assistant."
-            normalized.contains("time") ->
-                "The current time is " + java.text.SimpleDateFormat("h:mm a", Locale.getDefault()).format(java.util.Date())
-            normalized.contains("stop") || normalized.contains("quiet") ->
-                "Understood. I will remain on standby."
-            else ->
-                "I received your command: $command. My connected AI intelligence is not enabled yet."
         }
     }
 
@@ -136,6 +229,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         speechRecognizer?.destroy()
         textToSpeech?.stop()
         textToSpeech?.shutdown()
+        networkExecutor.shutdownNow()
         super.onDestroy()
     }
 }
@@ -147,8 +241,13 @@ private val Cyan = Color(0xFF55DDF5)
 fun PraiseJarvisScreen(
     command: String,
     onCommandChange: (String) -> Unit,
+    endpoint: String,
+    onEndpointChange: (String) -> Unit,
     status: String,
     feedback: String,
+    busy: Boolean,
+    onSettings: () -> Unit,
+    onSaveEndpoint: () -> Unit,
     onMicClick: () -> Unit,
     onSend: () -> Unit
 ) {
@@ -162,17 +261,17 @@ fun PraiseJarvisScreen(
                 .padding(horizontal = 22.dp, vertical = 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Spacer(Modifier.height(20.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = onSettings) { Text("⚙ AI SETTINGS", color = Cyan) }
+            }
+            Spacer(Modifier.height(4.dp))
             Text("PRAISEJARVIS", color = Cyan, fontSize = 25.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
             Text("YOUR PERSONAL AI. YOUR ANDROID. YOUR JARVIS.", color = Color.LightGray, fontSize = 9.sp, letterSpacing = 1.sp)
-            Spacer(Modifier.height(44.dp))
-            Box(
-                modifier = Modifier.size(220.dp).background(Color(0xFF102B40), CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Text("◉", color = Cyan, fontSize = 104.sp)
+            Spacer(Modifier.height(36.dp))
+            Box(Modifier.size(190.dp).background(Color(0xFF102B40), CircleShape), contentAlignment = Alignment.Center) {
+                Text(if (busy) "◌" else "◉", color = Cyan, fontSize = 96.sp)
             }
-            Spacer(Modifier.height(28.dp))
+            Spacer(Modifier.height(24.dp))
             Text(status, color = Cyan, fontSize = 12.sp, letterSpacing = 3.sp)
             Spacer(Modifier.height(12.dp))
             Text(feedback, color = Color.White, fontSize = 16.sp)
@@ -196,15 +295,15 @@ fun PraiseJarvisScreen(
                     )
                     Spacer(Modifier.height(14.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Button(onClick = onMicClick, modifier = Modifier.weight(1f)) { Text("🎙  SPEAK") }
-                        Button(onClick = onSend, modifier = Modifier.weight(1f)) { Text("SEND  ➤") }
+                        Button(onClick = onMicClick, modifier = Modifier.weight(1f), enabled = !busy) { Text("🎙 SPEAK") }
+                        Button(onClick = onSend, modifier = Modifier.weight(1f), enabled = !busy) { Text(if (busy) "WAIT…" else "SEND ➤") }
                     }
                     Spacer(Modifier.height(8.dp))
-                    Text("On-device speech input and spoken demo replies. Cloud AI is not connected yet.", color = Color(0xFFB9C9D8), fontSize = 11.sp)
+                    Text("Secure HTTPS connection to your private AI backend. API credentials stay on the server.", color = Color(0xFFB9C9D8), fontSize = 11.sp)
                 }
             }
             Spacer(Modifier.height(14.dp))
-            Text("ANDROID 10+  •  BUILD 0.2.0", color = Color(0xFF7893A8), fontSize = 10.sp)
+            Text("ANDROID 10+  •  BUILD 0.3.0", color = Color(0xFF7893A8), fontSize = 10.sp)
         }
     }
 }
