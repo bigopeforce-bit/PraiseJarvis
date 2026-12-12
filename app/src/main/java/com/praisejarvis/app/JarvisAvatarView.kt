@@ -67,34 +67,62 @@ private class AvatarRenderer : GLSurfaceView.Renderer {
         drawSphere(0f,0.9f,0.48f,0.72f,0.90f,0.96f,0.65f,0.72f,0.78f)
         drawSphere(-0.32f,0.9f,1.08f,0.24f,0.06f,0.88f,0.98f,0.95f,0.45f)
         drawSphere(0.32f,0.9f,1.08f,0.24f,0.06f,0.88f,0.98f,0.95f,0.45f)
+        // Helmet brow, cheek plates, jaw and reactor details.
+        drawSphere(0f,1.38f,0.68f,0.56f,0.12f,0.18f,0.78f,0.18f,0.12f)
+        drawSphere(-0.48f,0.58f,0.56f,0.18f,0.34f,0.20f,0.72f,0.16f,0.11f)
+        drawSphere(0.48f,0.58f,0.56f,0.18f,0.34f,0.20f,0.72f,0.16f,0.11f)
+        drawSphere(0f,0.48f,0.62f,0.38f,0.13f,0.16f,0.82f,0.66f,0.42f)
         drawSphere(0f,0.1f,0f,0.95f,0.55f,0.52f,0.55f,0.12f,0.10f)
+        drawSphere(0f,0.1f,0.54f,0.23f,0.23f,0.08f,0.30f,0.85f,0.98f)
         drawSphere(-0.9f,0.1f,0f,0.32f,0.78f,0.34f,0.39f,0.62f,0.72f)
         drawSphere(0.9f,0.1f,0f,0.32f,0.78f,0.34f,0.39f,0.62f,0.72f)
+        drawSphere(-1.12f,-0.48f,0.02f,0.24f,0.34f,0.27f,0.72f,0.18f,0.12f)
+        drawSphere(1.12f,-0.48f,0.02f,0.24f,0.34f,0.27f,0.72f,0.18f,0.12f)
         drawSphere(-0.48f,-1.15f,0f,0.38f,0.82f,0.38f,0.43f,0.58f,0.68f)
         drawSphere(0.48f,-1.15f,0f,0.38f,0.82f,0.38f,0.43f,0.58f,0.68f)
     }
     private fun drawSphere(x:Float,y:Float,z:Float,sx:Float,sy:Float,sz:Float,r:Float,g:Float,b:Float) {
+        // Build a correctly indexed triangle surface rather than joining latitude
+        // rings into one malformed strip. This keeps the model portable on GLES 2.
         val vertices = ArrayList<Float>()
-        val latitudes=14; val longitudes=18
-        for(i in 0..latitudes) {
-            val lat=Math.PI*(-0.5+i.toDouble()/latitudes)
-            for(j in 0..longitudes) {
-                val lon=2*Math.PI*j.toDouble()/longitudes
-                vertices.add((x+sx*cos(lat)*cos(lon)).toFloat())
-                vertices.add((y+sy*sin(lat)).toFloat())
-                vertices.add((z+sz*cos(lat)*sin(lon)).toFloat())
+        val latitudes = 18
+        val longitudes = 24
+        for (i in 0..latitudes) {
+            val lat = Math.PI * (-0.5 + i.toDouble() / latitudes)
+            for (j in 0..longitudes) {
+                val lon = 2.0 * Math.PI * j.toDouble() / longitudes
+                vertices.add((sx * cos(lat) * cos(lon)).toFloat())
+                vertices.add((sy * sin(lat)).toFloat())
+                vertices.add((sz * cos(lat) * sin(lon)).toFloat())
             }
         }
-        val data=java.nio.ByteBuffer.allocateDirect(vertices.size*4).order(java.nio.ByteOrder.nativeOrder()).asFloatBuffer()
-        vertices.forEach { data.put(it) }; data.position(0)
-        Matrix.setIdentityM(model,0); Matrix.rotateM(model,0,angle,0f,1f,0f)
-        Matrix.multiplyMM(mvp,0,view,0,model,0); Matrix.multiplyMM(mvp,0,projection,0,mvp,0)
-        val pos=GLES20.glGetAttribLocation(program,"aPosition")
+        val indices = ArrayList<Short>()
+        for (i in 0 until latitudes) {
+            for (j in 0 until longitudes) {
+                val a = (i * (longitudes + 1) + j).toShort()
+                val bIndex = (a.toInt() + longitudes + 1).toShort()
+                val c = (a.toInt() + 1).toShort()
+                val d = (bIndex.toInt() + 1).toShort()
+                indices.add(a); indices.add(bIndex); indices.add(c)
+                indices.add(c); indices.add(bIndex); indices.add(d)
+            }
+        }
+        val vertexBuffer = java.nio.ByteBuffer.allocateDirect(vertices.size * 4)
+            .order(java.nio.ByteOrder.nativeOrder()).asFloatBuffer()
+        vertices.forEach { vertexBuffer.put(it) }; vertexBuffer.position(0)
+        val indexBuffer = java.nio.ByteBuffer.allocateDirect(indices.size * 2)
+            .order(java.nio.ByteOrder.nativeOrder()).asShortBuffer()
+        indices.forEach { indexBuffer.put(it) }; indexBuffer.position(0)
+        Matrix.setIdentityM(model, 0)
+        Matrix.rotateM(model, 0, angle, 0f, 1f, 0f)
+        Matrix.multiplyMM(mvp, 0, view, 0, model, 0)
+        Matrix.multiplyMM(mvp, 0, projection, 0, mvp, 0)
+        val pos = GLES20.glGetAttribLocation(program, "aPosition")
         GLES20.glEnableVertexAttribArray(pos)
-        GLES20.glVertexAttribPointer(pos,3,GLES20.GL_FLOAT,false,0,data)
-        GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(program,"uMvp"),1,false,mvp,0)
-        GLES20.glUniform4f(GLES20.glGetUniformLocation(program,"uColor"),r,g,b,1f)
-        GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP,0,vertices.size/3)
+        GLES20.glVertexAttribPointer(pos, 3, GLES20.GL_FLOAT, false, 0, vertexBuffer)
+        GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(program, "uMvp"), 1, false, mvp, 0)
+        GLES20.glUniform4f(GLES20.glGetUniformLocation(program, "uColor"), r, g, b, 1f)
+        GLES20.glDrawElements(GLES20.GL_TRIANGLES, indices.size, GLES20.GL_UNSIGNED_SHORT, indexBuffer)
         GLES20.glDisableVertexAttribArray(pos)
     }
 }
