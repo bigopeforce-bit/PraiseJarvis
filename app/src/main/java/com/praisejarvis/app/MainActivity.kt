@@ -267,7 +267,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
     }
 }
 
-private val Night = Color(0xFF050B14)
+private fun contextScreenReading(): Boolean = false\n\nprivate val Night = Color(0xFF050B14)
 private val Cyan = Color(0xFF55DDF5)
 
 @Composable
@@ -288,7 +288,7 @@ fun PraiseJarvisScreen(
         background = Night, surface = Color(0xFF101C2A), primary = Cyan,
         onBackground = Color(0xFFEAF7FF), onSurface = Color(0xFFEAF7FF)
     )) {
-        var languageMenu by remember { mutableStateOf(false) }\n        var screenReading by remember { mutableStateOf(false) }
+        var languageMenu by remember { mutableStateOf(false) }\n        var screenReading by remember { mutableStateOf(contextScreenReading()) }
         Column(
             modifier = Modifier.fillMaxSize()
                 .background(Brush.verticalGradient(listOf(Color(0xFF10243A), Night)))
