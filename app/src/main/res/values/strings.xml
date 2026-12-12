@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">PraiseJarvis</string>
+    <string name="accessibility_description">Allows PraiseJarvis to inspect on-screen interface content when you explicitly enable the service.</string>
+</resources>
