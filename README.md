@@ -2,10 +2,10 @@
 
 Standalone native Android AI assistant. Minimum Android 10 (API 29).
 
-## Current implementation (1.3.0 development line)
+## Current implementation (1.3.1 development line)
 
 - Kotlin + Jetpack Compose command-center interface.
-- Animated OpenGL ES robotic avatar with improved mesh geometry and armor detailing, in-app and draggable floating overlay (requires Android's display-over-other-apps permission).
+- Animated OpenGL ES robotic avatar with improved mesh geometry and armor detailing, in-app and draggable floating overlay (requires Android's display-over-other-apps permission). The in-app avatar changes motion and eye glow for idle, processing and listening status; it remains a procedural model, not a rigged humanoid.
 - Android speech recognition and text-to-speech. Language availability and voice quality depend on the device's installed speech services.
 - Language selector: English (UK), Nigerian English, Yoruba, Igbo, Hausa and Nigerian Pidgin. Speech recognition for every language is not guaranteed by every Android provider.
 - Free anonymous AI chat through the community-run AI Horde OpenAI-compatible endpoint. No user account, API key, payment or separate backend deployment is required.
@@ -63,3 +63,9 @@ When Screen Text is switched off, PraiseJarvis now deletes its last captured PNG
 - The model download is user initiated, reports progress, checks the expected size and verifies SHA-256 before saving it in private app storage.
 - Engine and conversation are owned by a single background executor. When ready, text chat is routed locally and replies are spoken using Android text-to-speech. If the model is absent or cannot initialise, PraiseJarvis continues to use its anonymous community AI route.
 - This is a text-only offline model. It does not provide image understanding, and actual download/inference must still be verified on supported physical devices.
+
+
+## 1.3.1 avatar feedback update
+
+- Adds live idle, listening and processing animation states to the in-app avatar, including responsive body motion and eye illumination.
+- Connects the animation state to the assistant's live status. This is procedural feedback animation; it is not skeletal animation, speech-synchronised lip movement or a detailed humanoid model.
