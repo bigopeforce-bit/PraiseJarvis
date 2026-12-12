@@ -116,7 +116,7 @@ class AvatarOverlayService : LifecycleService() {
         }
         overlayView = null
         isRunning = false
-        if (Build.VERSION.SDK_INT >= 24 stopForeground(STOP_FOREGROUND_REMOVE) else stopForeground(true)
+        if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE) else stopForeground(true)
         super.onDestroy()
     }
 
