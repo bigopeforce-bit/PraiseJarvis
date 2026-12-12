@@ -21,6 +21,9 @@ import android.os.Looper
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import com.google.mlkit.vision.label.ImageLabeling
+import com.google.mlkit.vision.label.defaults.ImageLabelerOptions
+import java.util.concurrent.atomic.AtomicInteger
 import java.io.File
 import java.io.FileOutputStream
 
@@ -84,25 +87,47 @@ class ScreenCaptureService : Service() {
                         .putString("latest_screen_image", file.absolutePath)
                         .putLong("latest_screen_image_time", System.currentTimeMillis())
                         .apply()
-                    val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
-                    recognizer.process(InputImage.fromBitmap(bitmap!!, 0))
-                        .addOnSuccessListener { result ->
-                            getSharedPreferences("praisejarvis_screen", MODE_PRIVATE).edit()
-                                .putString("latest_screen_text", result.text.take(12000))
-                                .putLong("latest_screen_time", System.currentTimeMillis())
-                                .putString("capture_status", if (result.text.isBlank()) "No readable text found in captured screen." else "Screen captured and text extracted on device.")
-                                .apply()
-                        }
-                        .addOnFailureListener {
-                            getSharedPreferences("praisejarvis_screen", MODE_PRIVATE).edit()
-                                .putString("capture_status", "Image saved locally, but on-device text extraction failed.")
-                                .apply()
-                        }
-                        .addOnCompleteListener {
-                            recognizer.close()
+                    val prefs = getSharedPreferences("praisejarvis_screen", MODE_PRIVATE)
+                    val completed = AtomicInteger(0)
+                    fun finishAnalysis() {
+                        if (completed.incrementAndGet() == 2) {
                             bitmap?.recycle()
                             image.close()
                             handler.postDelayed({ releaseCapture(); stopSelf() }, 250)
+                        }
+                    }
+                    val input = InputImage.fromBitmap(bitmap!!, 0)
+                    val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+                    recognizer.process(input)
+                        .addOnSuccessListener { result ->
+                            prefs.edit().putString("latest_screen_text", result.text.take(12000))
+                                .putLong("latest_screen_time", System.currentTimeMillis()).apply()
+                        }
+                        .addOnFailureListener {
+                            prefs.edit().putString("latest_screen_text", "").apply()
+                        }
+                        .addOnCompleteListener {
+                            recognizer.close()
+                            finishAnalysis()
+                        }
+
+                    // ML Kit image labeling runs on-device and adds coarse visual categories.
+                    // It does not interpret arbitrary screen meaning like a multimodal LLM.
+                    val labeler = ImageLabeling.getClient(ImageLabelerOptions.DEFAULT_OPTIONS)
+                    labeler.process(input)
+                        .addOnSuccessListener { labels ->
+                            val summary = labels.sortedByDescending { it.confidence }.take(8)
+                                .joinToString(", ") { "${it.text} (${(it.confidence * 100).toInt()}%)" }
+                            prefs.edit().putString("latest_screen_labels", summary)
+                                .putLong("latest_screen_labels_time", System.currentTimeMillis()).apply()
+                        }
+                        .addOnFailureListener {
+                            prefs.edit().remove("latest_screen_labels")
+                                .remove("latest_screen_labels_time").apply()
+                        }
+                        .addOnCompleteListener {
+                            labeler.close()
+                            finishAnalysis()
                         }
                 } catch (_: Exception) {
                     bitmap?.recycle()
