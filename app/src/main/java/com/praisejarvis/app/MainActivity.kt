@@ -130,7 +130,10 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                         }
                     }
                     pendingAction = action?.remainingSteps?.firstOrNull()?.let { next ->
-                        next.copy(remainingSteps = action.remainingSteps.drop(1))
+                        next.copy(
+                            details = "Next confirmed step (" + action.remainingSteps.size + " remaining). " + next.details,
+                            remainingSteps = action.remainingSteps.drop(1)
+                        )
                     }
                 },
                 onCancelPendingAction = { pendingAction = null },
@@ -242,7 +245,11 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
             val steps = planParts.map { createPendingDeviceAction(it) }
             if (steps.any { it == null }) return null
             val confirmedSteps = steps.filterNotNull()
-            return confirmedSteps.first().copy(remainingSteps = confirmedSteps.drop(1))
+            return confirmedSteps.first().copy(
+                details = "Step 1 of " + confirmedSteps.size + ". " + confirmedSteps.first().details +
+                    " Every remaining step will be presented separately and requires your confirmation.",
+                remainingSteps = confirmedSteps.drop(1)
+            )
         }
         val call = Regex("^(?:call|dial)\\s+([+0-9() .-]{5,})$", RegexOption.IGNORE_CASE).matchEntire(text)
         if (call != null) {
