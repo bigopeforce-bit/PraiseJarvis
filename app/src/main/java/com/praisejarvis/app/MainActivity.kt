@@ -764,7 +764,7 @@ fun PraiseJarvisScreen(
                 }
             }
             Spacer(Modifier.height(14.dp))
-            Text("ANDROID 10+  •  BUILD 1.4.0", color = Color(0xFF7893A8), fontSize = 10.sp)
+            Text("ANDROID 10+  •  BUILD 1.5.0", color = Color(0xFF7893A8), fontSize = 10.sp)
         }
     }
 }
