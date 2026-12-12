@@ -128,12 +128,40 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         }
     }
 
+    private fun runSafeDeviceShortcut(message: String): String? {
+        val normalized = message.trim().lowercase(Locale.ROOT)
+        val intent = when (normalized) {
+            "open settings", "open phone settings", "show settings" -> Intent(Settings.ACTION_SETTINGS)
+            "open wifi settings", "open wi-fi settings" -> Intent(Settings.ACTION_WIFI_SETTINGS)
+            "open bluetooth settings" -> Intent(Settings.ACTION_BLUETOOTH_SETTINGS)
+            "open sound settings" -> Intent(Settings.ACTION_SOUND_SETTINGS)
+            "open display settings" -> Intent(Settings.ACTION_DISPLAY_SETTINGS)
+            "open camera", "launch camera" -> Intent("android.media.action.IMAGE_CAPTURE")
+            "open dialer", "open phone", "open phone app" -> Intent(Intent.ACTION_DIAL)
+            else -> return null
+        }
+        return try {
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            startActivity(intent)
+            "Opened the requested Android screen. I have not changed any settings or placed a call."
+        } catch (_: Exception) {
+            "Android could not open that screen on this device."
+        }
+    }
+
     private fun sendToAssistant(
         message: String,
         languageTag: String,
         onBusy: (Boolean) -> Unit,
         onResult: (String, String) -> Unit
     ) {
+        val localResult = runSafeDeviceShortcut(message)
+        if (localResult != null) {
+            onBusy(false)
+            onResult("DEVICE SHORTCUT", localResult)
+            speak(localResult)
+            return
+        }
         onBusy(true)
         onResult("CONNECTING TO FREE AI", "Connecting to volunteer-powered AI. Anonymous requests may wait in a queue…")
         networkExecutor.execute {
