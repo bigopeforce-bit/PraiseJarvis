@@ -12,6 +12,7 @@ import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -46,6 +47,8 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
     private var textToSpeech: TextToSpeech? = null
     private var speakReady = false
     private var speechCallback: ((String) -> Unit)? = null
+    private var speechPartialCallback: ((String) -> Unit)? = null
+    private var assistantStatusCallback: ((String) -> Unit)? = null
     private val networkExecutor = Executors.newSingleThreadExecutor()
     private val chatHistory = org.json.JSONArray()
     private val memoryPreferences by lazy { getSharedPreferences("praisejarvis_memory", MODE_PRIVATE) }
@@ -79,6 +82,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
             var status by remember { mutableStateOf("SYSTEM STANDBY") }
             var feedback by remember { mutableStateOf("Good day. PraiseJarvis is ready. Anonymous community AI is available.") }
             var busy by remember { mutableStateOf(false) }
+            assistantStatusCallback = { next -> status = next }
             var pendingAction by remember { mutableStateOf<PendingDeviceAction?>(null) }
             var offlineStatus by remember { mutableStateOf("Offline AI not installed • optional 586 MB download") }
             var offlineReady by remember { mutableStateOf(false) }
@@ -169,7 +173,11 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                     else startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
                 },
                 onMicClick = {
+                    status = "LISTENING • SPEAK NOW"
+                    feedback = "I am listening. Your speech is being recognised by the Android speech service."
+                    speechPartialCallback = { partial -> command = partial }
                     speechCallback = { recognized ->
+                        status = "PROCESSING COMMAND"
                         command = recognized
                         val action = createPendingDeviceAction(recognized)
                         if (action != null) pendingAction = action else sendToAssistant(recognized, languageTag, { busy = it }, { newStatus, reply ->
@@ -184,6 +192,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                 },
                 onSend = {
                     if (command.isNotBlank() && !busy) {
+                        status = "PROCESSING COMMAND"
                         val outgoing = command.trim()
                         val action = createPendingDeviceAction(outgoing)
                         if (action != null) pendingAction = action else sendToAssistant(outgoing, languageTag, { busy = it }, { newStatus, reply ->
@@ -421,17 +430,21 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         speechRecognizer?.destroy()
         speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this).also { recognizer ->
             recognizer.setRecognitionListener(object : RecognitionListener {
-                override fun onReadyForSpeech(params: Bundle?) {}
-                override fun onBeginningOfSpeech() {}
-                override fun onRmsChanged(rmsdB: Float) {}
+                override fun onReadyForSpeech(params: Bundle?) { runOnUiThread { assistantStatusCallback?.invoke("LISTENING • READY") } }
+                override fun onBeginningOfSpeech() { runOnUiThread { assistantStatusCallback?.invoke("LISTENING • HEARING YOU") } }
+                override fun onRmsChanged(rmsdB: Float) { if (rmsdB > 3f) runOnUiThread { assistantStatusCallback?.invoke("LISTENING • VOICE DETECTED") } }
                 override fun onBufferReceived(buffer: ByteArray?) {}
                 override fun onEndOfSpeech() {}
-                override fun onError(error: Int) { speechCallback?.invoke("I couldn't hear that clearly. Please try again.") }
+                override fun onError(error: Int) { runOnUiThread { assistantStatusCallback?.invoke("SYSTEM STANDBY") }; speechPartialCallback = null; speechCallback?.invoke("I couldn't hear that clearly. Please try again.") }
                 override fun onResults(results: Bundle?) {
                     val words = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                    speechPartialCallback = null
                     speechCallback?.invoke(words?.firstOrNull() ?: "I didn't catch that.")
                 }
-                override fun onPartialResults(partialResults: Bundle?) {}
+                override fun onPartialResults(partialResults: Bundle?) {
+                    val partial = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
+                    if (!partial.isNullOrBlank()) runOnUiThread { speechPartialCallback?.invoke(partial) }
+                }
                 override fun onEvent(eventType: Int, params: Bundle?) {}
             })
             val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
@@ -445,13 +458,23 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
     private fun speak(message: String) {
         if (speakReady) {
             textToSpeech?.language = Locale.forLanguageTag(currentLanguageTag)
+            assistantStatusCallback?.invoke("SPEAKING")
             textToSpeech?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "praisejarvis_reply")
         }
     }
 
     override fun onInit(status: Int) {
         speakReady = status == TextToSpeech.SUCCESS
-        if (speakReady) textToSpeech?.language = Locale.UK
+        if (speakReady) {
+            textToSpeech?.language = Locale.UK
+            textToSpeech?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                override fun onStart(utteranceId: String?) { runOnUiThread { assistantStatusCallback?.invoke("SPEAKING") } }
+                override fun onDone(utteranceId: String?) { runOnUiThread { assistantStatusCallback?.invoke("SYSTEM STANDBY") } }
+                @Deprecated("Deprecated in Java")
+                override fun onError(utteranceId: String?) { runOnUiThread { assistantStatusCallback?.invoke("SYSTEM STANDBY") } }
+                override fun onError(utteranceId: String?, errorCode: Int) { runOnUiThread { assistantStatusCallback?.invoke("SYSTEM STANDBY") } }
+            })
+        }
     }
 
     override fun onDestroy() {
