@@ -39,6 +39,15 @@ class PraiseAccessibilityService : AccessibilityService() {
                             try { node.isClickable && node.performAction(AccessibilityNodeInfo.ACTION_CLICK) }
                             finally { node.recycle() }
                         } ?: false
+                        "long-press" -> findMatchingNode(root, target, "long-press")?.let { node ->
+                            try { node.isLongClickable && node.performAction(AccessibilityNodeInfo.ACTION_LONG_CLICK) }
+                            finally { node.recycle() }
+                        } ?: false
+                        "back" -> performGlobalAction(GLOBAL_ACTION_BACK)
+                        "home" -> performGlobalAction(GLOBAL_ACTION_HOME)
+                        "notifications" -> performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS)
+                        "quick-settings" -> performGlobalAction(GLOBAL_ACTION_QUICK_SETTINGS)
+                        "recents" -> performGlobalAction(GLOBAL_ACTION_RECENTS)
                         "type" -> findMatchingNode(root, target, "type")?.let { node ->
                             try {
                                 if (!node.isEditable || node.isPassword) false else {
@@ -89,7 +98,11 @@ class PraiseAccessibilityService : AccessibilityService() {
         val matches = needle.isNotBlank() && listOf(text, description, hint).any {
             it.equals(needle, true) || it.contains(needle, true)
         }
-        val suitable = if (kind == "tap") node.isClickable else node.isEditable && !node.isPassword
+        val suitable = when (kind) {
+            "tap" -> node.isClickable
+            "long-press" -> node.isLongClickable
+            else -> node.isEditable && !node.isPassword
+        }
         if (matches && suitable) return AccessibilityNodeInfo.obtain(node)
         for (i in 0 until node.childCount) {
             val child = node.getChild(i) ?: continue
