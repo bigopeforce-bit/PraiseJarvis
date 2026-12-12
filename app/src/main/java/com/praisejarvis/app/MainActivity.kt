@@ -6,6 +6,8 @@ import android.content.pm.PackageManager
 import android.os.Bundle
 import android.net.Uri
 import android.provider.Settings
+import android.provider.AlarmClock
+import android.provider.CalendarContract
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
@@ -36,6 +38,8 @@ import java.net.URL
 import java.nio.charset.StandardCharsets
 import java.util.Locale
 import java.util.concurrent.Executors
+
+data class PendingDeviceAction(val title: String, val details: String, val intent: Intent)
 
 class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
     private var speechRecognizer: SpeechRecognizer? = null
@@ -74,6 +78,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
             var status by remember { mutableStateOf("SYSTEM STANDBY") }
             var feedback by remember { mutableStateOf("Good day. PraiseJarvis is ready. Anonymous community AI is available.") }
             var busy by remember { mutableStateOf(false) }
+            var pendingAction by remember { mutableStateOf<PendingDeviceAction?>(null) }
             
             var languageTag by remember { mutableStateOf(preferences.getString("language_tag", "en-GB") ?: "en-GB") }
             currentLanguageTag = languageTag
@@ -81,6 +86,16 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
             PraiseJarvisScreen(
                 command = command,
                 onCommandChange = { command = it },
+                pendingAction = pendingAction,
+                onConfirmPendingAction = {
+                    val action = pendingAction
+                    if (action != null) {
+                        try { startActivity(action.intent); status = "ACTION HANDED TO ANDROID"; feedback = action.details }
+                        catch (_: Exception) { status = "ACTION UNAVAILABLE"; feedback = "Android could not open the requested system screen." }
+                    }
+                    pendingAction = null
+                },
+                onCancelPendingAction = { pendingAction = null },
                 status = status,
                 feedback = feedback,
                 busy = busy,
@@ -123,7 +138,8 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                 onMicClick = {
                     speechCallback = { recognized ->
                         command = recognized
-                        sendToAssistant(recognized, languageTag, { busy = it }, { newStatus, reply ->
+                        val action = createPendingDeviceAction(recognized)
+                        if (action != null) pendingAction = action else sendToAssistant(recognized, languageTag, { busy = it }, { newStatus, reply ->
                             status = newStatus
                             feedback = reply
                             if (newStatus == "AI ONLINE") speak(reply)
@@ -136,7 +152,8 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                 onSend = {
                     if (command.isNotBlank() && !busy) {
                         val outgoing = command.trim()
-                        sendToAssistant(outgoing, languageTag, { busy = it }, { newStatus, reply ->
+                        val action = createPendingDeviceAction(outgoing)
+                        if (action != null) pendingAction = action else sendToAssistant(outgoing, languageTag, { busy = it }, { newStatus, reply ->
                             status = newStatus
                             feedback = reply
                             if (newStatus == "AI ONLINE") speak(reply)
@@ -146,6 +163,39 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
             )
 
         }
+    }
+
+    private fun createPendingDeviceAction(message: String): PendingDeviceAction? {
+        val text = message.trim()
+        val call = Regex("^(?:call|dial)\\s+([+0-9() .-]{5,})$", RegexOption.IGNORE_CASE).matchEntire(text)
+        if (call != null) {
+            val number = call.groupValues[1].trim()
+            return PendingDeviceAction("Open phone dialler", "Android will open the dialler with " + number + ". PraiseJarvis will not place the call.",
+                Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(number))))
+        }
+        val sms = Regex("^(?:text|sms|send message to)\\s+([+0-9() .-]{5,}?)\\s+(?:saying|:)\\s*(.+)$", RegexOption.IGNORE_CASE).matchEntire(text)
+        if (sms != null) {
+            val number = sms.groupValues[1].trim()
+            val body = sms.groupValues[2].trim()
+            return PendingDeviceAction("Open message composer", "Android will open your SMS app with the recipient and message filled in. You must review and tap Send yourself.",
+                Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + Uri.encode(number))).putExtra("sms_body", body))
+        }
+        val alarm = Regex("^(?:set|create) alarm(?: for)?\\s+(\\d{1,2}):(\\d{2})$", RegexOption.IGNORE_CASE).matchEntire(text)
+        if (alarm != null) {
+            val hour = alarm.groupValues[1].toIntOrNull() ?: return null
+            val minute = alarm.groupValues[2].toIntOrNull() ?: return null
+            if (hour !in 0..23 || minute !in 0..59) return null
+            return PendingDeviceAction("Open alarm setup", "Android Clock will open to set an alarm for %02d:%02d. Review and save it in Clock.".format(hour, minute),
+                Intent(AlarmClock.ACTION_SET_ALARM).putExtra(AlarmClock.EXTRA_HOUR, hour)
+                    .putExtra(AlarmClock.EXTRA_MINUTES, minute).putExtra(AlarmClock.EXTRA_SKIP_UI, false))
+        }
+        val event = Regex("^(?:add|create) calendar event\\s+(.+)$", RegexOption.IGNORE_CASE).matchEntire(text)
+        if (event != null) {
+            val title = event.groupValues[1].trim()
+            return PendingDeviceAction("Open calendar event editor", "Android Calendar will open a new event draft titled: " + title + ". Review its date, time and details before saving.",
+                Intent(Intent.ACTION_INSERT, CalendarContract.Events.CONTENT_URI).putExtra(CalendarContract.Events.TITLE, title))
+        }
+        return null
     }
 
     private fun runSafeDeviceShortcut(message: String): String? {
@@ -340,6 +390,9 @@ private val Cyan = Color(0xFF55DDF5)
 fun PraiseJarvisScreen(
     command: String,
     onCommandChange: (String) -> Unit,
+    pendingAction: PendingDeviceAction?,
+    onConfirmPendingAction: () -> Unit,
+    onCancelPendingAction: () -> Unit,
     status: String,
     feedback: String,
     busy: Boolean,
@@ -361,6 +414,18 @@ fun PraiseJarvisScreen(
     )) {
         var languageMenu by remember { mutableStateOf(false) }
         var screenReading by remember { mutableStateOf(screenReadingInitial) }
+        if (pendingAction != null) {
+            AlertDialog(
+                onDismissRequest = onCancelPendingAction,
+                title = { Text(pendingAction.title) },
+                text = { Text(pendingAction.details) },
+                confirmButton = { TextButton(onClick = onConfirmPendingAction) { Text("CONTINUE") } },
+                dismissButton = { TextButton(onClick = onCancelPendingAction) { Text("CANCEL") } },
+                containerColor = Color(0xFF14283A),
+                titleContentColor = Cyan,
+                textContentColor = Color.White
+            )
+        }
         Column(
             modifier = Modifier.fillMaxSize()
                 .background(Brush.verticalGradient(listOf(Color(0xFF10243A), Night)))
