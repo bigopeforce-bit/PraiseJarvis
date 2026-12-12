@@ -105,9 +105,20 @@ class AvatarOverlayService : LifecycleService() {
                 }
             }
         }
-        overlayView = view
-        windowManager?.addView(view, layout)
-        ContextCompat.registerReceiver(this, stateReceiver, IntentFilter(ACTION_STATE), ContextCompat.RECEIVER_NOT_EXPORTED)
+        try {
+            windowManager?.addView(view, layout)
+            overlayView = view
+            ContextCompat.registerReceiver(this, stateReceiver, IntentFilter(ACTION_STATE), ContextCompat.RECEIVER_NOT_EXPORTED)
+        } catch (_: Exception) {
+            // OEMs may reject overlays even after the special permission screen reports enabled.
+            // Fail closed and leave the main app usable instead of crashing the process.
+            try { windowManager?.removeView(view) } catch (_: Exception) { }
+            view.disposeComposition()
+            overlayView = null
+            overlayState = null
+            isRunning = false
+            stopSelf()
+        }
     }
 
     override fun onDestroy() {
