@@ -1,6 +1,10 @@
 package com.praisejarvis.app
 
 import android.app.Service
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.IntentFilter
+import androidx.core.content.ContextCompat
 import android.content.Intent
 import android.graphics.PixelFormat
 import android.os.Build
@@ -18,6 +22,11 @@ class AvatarOverlayService : Service() {
     private var downY = 0f
     private var startX = 0
     private var startY = 0
+    private val stateReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            avatar?.setActivityState(intent?.getStringExtra(EXTRA_STATE).orEmpty())
+        }
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -61,13 +70,20 @@ class AvatarOverlayService : Service() {
         }
         avatar = view
         windowManager?.addView(view, layout)
+        ContextCompat.registerReceiver(this, stateReceiver, IntentFilter(ACTION_STATE), ContextCompat.RECEIVER_NOT_EXPORTED)
     }
 
     override fun onDestroy() {
+        try { unregisterReceiver(stateReceiver) } catch (_: Exception) { }
         avatar?.let { windowManager?.removeView(it) }
         avatar = null
         super.onDestroy()
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
+
+    companion object {
+        const val ACTION_STATE = "com.praisejarvis.app.AVATAR_STATE"
+        const val EXTRA_STATE = "state"
+    }
 }
