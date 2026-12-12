@@ -2,7 +2,7 @@
 
 Standalone native Android AI assistant. Minimum Android 10 (API 29).
 
-## Current implementation (1.1.0 development line)
+## Current implementation (1.1.1 development line)
 
 - Kotlin + Jetpack Compose command-center interface.
 - Animated OpenGL ES robotic avatar with improved mesh geometry and armor detailing, in-app and draggable floating overlay (requires Android's display-over-other-apps permission).
@@ -46,3 +46,6 @@ The screen-capture pipeline now performs on-device Latin-script OCR with ML Kit 
 ## 1.1.0 confirmed device actions
 
 The command console and speech path recognise `call <number>`, `text <number> saying <message>`, `set alarm for HH:MM`, and `add calendar event <title>`. PraiseJarvis shows an in-app confirmation before handing each request to Android. Calling opens the dialler only; texting opens a prefilled composer and never taps Send; alarm and calendar actions open system editors for user review. Device/OEM support varies. This is a safe intent hand-off layer, not unrestricted background control of other apps.
+
+
+When Screen Text is switched off, PraiseJarvis now deletes its last captured PNG and clears the local OCR text and timestamps. Screen captures are not retained after the user disables the feature.
