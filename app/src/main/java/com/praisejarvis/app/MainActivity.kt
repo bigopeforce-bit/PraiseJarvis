@@ -50,6 +50,15 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         textToSpeech = TextToSpeech(this, this)
+        val screenCaptureLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            if (result.resultCode == RESULT_OK && result.data != null) {
+                val captureIntent = Intent(this, ScreenCaptureService::class.java).apply {
+                    putExtra(ScreenCaptureService.EXTRA_RESULT_CODE, result.resultCode)
+                    putExtra(ScreenCaptureService.EXTRA_DATA, result.data)
+                }
+                ContextCompat.startForegroundService(this, captureIntent)
+            }
+        }
         val permissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             if (granted) beginListening() else speechCallback?.invoke("Microphone permission was not granted.")
         }
@@ -93,6 +102,10 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                     } else { feedback = "Enable Screen Text and Accessibility, then wait for fresh screen content. No screen content was sent." }
                 },
                 onScreenSettings = { startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
+                onCaptureScreen = {
+                    val manager = getSystemService(MEDIA_PROJECTION_SERVICE) as android.media.projection.MediaProjectionManager
+                    screenCaptureLauncher.launch(manager.createScreenCaptureIntent())
+                },
                 onScreenToggle = { enabled -> getSharedPreferences("praisejarvis_screen", MODE_PRIVATE).edit().putBoolean("screen_reading_enabled", enabled).apply(); if (!enabled) getSharedPreferences("praisejarvis_screen", MODE_PRIVATE).edit().remove("latest_screen_text").apply() },
                 onClearMemory = {
                     synchronized(chatHistory) { while (chatHistory.length() > 0) chatHistory.remove(0) }
@@ -332,6 +345,7 @@ fun PraiseJarvisScreen(
     onToggleOverlay: () -> Unit,
     onClearMemory: () -> Unit,
     onScreenSettings: () -> Unit,
+    onCaptureScreen: () -> Unit,
     onAskAboutScreen: () -> Unit,
     onScreenToggle: (Boolean) -> Unit,
     onMicClick: () -> Unit,
@@ -391,8 +405,9 @@ fun PraiseJarvisScreen(
                         Switch(checked = screenReading, onCheckedChange = { screenReading = it; onScreenToggle(it) })
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        OutlinedButton(onClick = onScreenSettings, modifier = Modifier.weight(1f)) { Text("ACCESSIBILITY SETUP", fontSize = 10.sp) }
-                        Button(onClick = onAskAboutScreen, modifier = Modifier.weight(1f), enabled = screenReading) { Text("ASK ABOUT SCREEN", fontSize = 10.sp) }
+                        OutlinedButton(onClick = onScreenSettings, modifier = Modifier.weight(1f)) { Text("ACCESSIBILITY SETUP", fontSize = 9.sp) }
+                        OutlinedButton(onClick = onCaptureScreen, modifier = Modifier.weight(1f)) { Text("CAPTURE IMAGE", fontSize = 9.sp) }
+                        Button(onClick = onAskAboutScreen, modifier = Modifier.weight(1f), enabled = screenReading) { Text("ASK ABOUT TEXT", fontSize = 9.sp) }
                     }
                     Text("Enable the Android Accessibility service first. Password fields are excluded. Nothing is sent until you tap Ask About Screen.", color = Color(0xFF91A8B9), fontSize = 10.sp)
                 }
@@ -429,7 +444,7 @@ fun PraiseJarvisScreen(
                 }
             }
             Spacer(Modifier.height(14.dp))
-            Text("ANDROID 10+  •  BUILD 0.7.0", color = Color(0xFF7893A8), fontSize = 10.sp)
+            Text("ANDROID 10+  •  BUILD 0.9.0", color = Color(0xFF7893A8), fontSize = 10.sp)
         }
     }
 }
