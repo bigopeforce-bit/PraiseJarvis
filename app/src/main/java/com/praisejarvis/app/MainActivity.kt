@@ -82,7 +82,11 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
             var status by remember { mutableStateOf("SYSTEM STANDBY") }
             var feedback by remember { mutableStateOf("Good day. PraiseJarvis is ready. Anonymous community AI is available.") }
             var busy by remember { mutableStateOf(false) }
-            assistantStatusCallback = { next -> status = next }
+            assistantStatusCallback = { next ->
+                status = next
+                sendBroadcast(Intent(AvatarOverlayService.ACTION_STATE).setPackage(packageName)
+                    .putExtra(AvatarOverlayService.EXTRA_STATE, next))
+            }
             var pendingAction by remember { mutableStateOf<PendingDeviceAction?>(null) }
             var offlineStatus by remember { mutableStateOf("Offline AI not installed • optional 586 MB download") }
             var offlineReady by remember { mutableStateOf(false) }
