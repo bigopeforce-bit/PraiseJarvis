@@ -138,14 +138,23 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
             "open display settings" -> Intent(Settings.ACTION_DISPLAY_SETTINGS)
             "open camera", "launch camera" -> Intent("android.media.action.IMAGE_CAPTURE")
             "open dialer", "open phone", "open phone app" -> Intent(Intent.ACTION_DIAL)
-            else -> return null
+            else -> {
+                val appRequest = Regex("^\\s*(?:open|launch|start)\\s+(.+?)\\s*$", RegexOption.IGNORE_CASE).matchEntire(message)?.groupValues?.get(1)
+                    ?: return null
+                val installed = packageManager.getInstalledApplications(PackageManager.GET_META_DATA)
+                val match = installed.firstOrNull { app ->
+                    packageManager.getApplicationLabel(app).toString().equals(appRequest, ignoreCase = true)
+                } ?: return "I couldn't find an installed app named $appRequest."
+                packageManager.getLaunchIntentForPackage(match.packageName)
+                    ?: return "That app is installed but does not expose a launch screen."
+            }
         }
         return try {
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             startActivity(intent)
-            "Opened the requested Android screen. I have not changed any settings or placed a call."
+            "Opened the requested app or Android screen. I have not changed settings, placed calls, or sent messages."
         } catch (_: Exception) {
-            "Android could not open that screen on this device."
+            "Android could not open that app or screen on this device."
         }
     }
 
