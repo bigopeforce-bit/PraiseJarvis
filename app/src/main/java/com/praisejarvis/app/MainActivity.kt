@@ -4,6 +4,8 @@ import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.net.Uri
+import android.provider.Settings
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
@@ -19,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -72,6 +75,10 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                     currentLanguageTag = selected
                     preferences.edit().putString("language_tag", selected).apply()
                     textToSpeech?.language = Locale.forLanguageTag(selected)
+                },
+                onToggleOverlay = {
+                    if (Settings.canDrawOverlays(this)) startService(Intent(this, AvatarOverlayService::class.java))
+                    else startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
                 },
                 onMicClick = {
                     speechCallback = { recognized ->
@@ -260,6 +267,7 @@ fun PraiseJarvisScreen(
     busy: Boolean,
     languageTag: String,
     onLanguageChange: (String) -> Unit,
+    onToggleOverlay: () -> Unit,
     onMicClick: () -> Unit,
     onSend: () -> Unit
 ) {
@@ -295,14 +303,13 @@ fun PraiseJarvisScreen(
                         }
                     }
                 }
+                TextButton(onClick = onToggleOverlay) { Text("FLOATING AVATAR", color = Cyan) }
             }
             Spacer(Modifier.height(4.dp))
             Text("PRAISEJARVIS", color = Cyan, fontSize = 25.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
             Text("YOUR PERSONAL AI. YOUR ANDROID. YOUR JARVIS.", color = Color.LightGray, fontSize = 9.sp, letterSpacing = 1.sp)
             Spacer(Modifier.height(36.dp))
-            Box(Modifier.size(190.dp).background(Color(0xFF102B40), CircleShape), contentAlignment = Alignment.Center) {
-                Text(if (busy) "◌" else "◉", color = Cyan, fontSize = 96.sp)
-            }
+            AndroidView(factory = { context -> JarvisAvatarView(context) }, modifier = Modifier.fillMaxWidth().height(280.dp))
             Spacer(Modifier.height(24.dp))
             Text(status, color = Cyan, fontSize = 12.sp, letterSpacing = 3.sp)
             Spacer(Modifier.height(12.dp))
@@ -335,7 +342,7 @@ fun PraiseJarvisScreen(
                 }
             }
             Spacer(Modifier.height(14.dp))
-            Text("ANDROID 10+  •  BUILD 0.5.0", color = Color(0xFF7893A8), fontSize = 10.sp)
+            Text("ANDROID 10+  •  BUILD 0.6.0", color = Color(0xFF7893A8), fontSize = 10.sp)
         }
     }
 }
