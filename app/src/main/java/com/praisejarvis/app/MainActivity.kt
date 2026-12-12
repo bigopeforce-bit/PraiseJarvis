@@ -173,10 +173,12 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                     val screenPrefs = getSharedPreferences("praisejarvis_screen", MODE_PRIVATE)
                     screenPrefs.edit().putBoolean("screen_reading_enabled", enabled).apply()
                     if (!enabled) {
+                        stopService(Intent(this, ScreenCaptureService::class.java))
                         getFileStreamPath("latest_screen_capture.png").delete()
                         screenPrefs.edit().remove("latest_screen_text").remove("latest_screen_time")
                             .remove("latest_screen_image").remove("latest_screen_image_time")
-                            .remove("latest_screen_labels").remove("latest_screen_labels_time").apply()
+                            .remove("latest_screen_labels").remove("latest_screen_labels_time")
+                            .remove("capture_error").apply()
                     }
                 },
                 onClearMemory = {
