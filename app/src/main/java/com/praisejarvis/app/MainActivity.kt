@@ -241,6 +241,28 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
             return PendingDeviceAction("Open calendar event editor", "Android Calendar will open a new event draft titled: " + title + ". Review its date, time and details before saving.",
                 Intent(Intent.ACTION_INSERT, CalendarContract.Events.CONTENT_URI).putExtra(CalendarContract.Events.TITLE, title))
         }
+        val navigation = when (text.lowercase(Locale.ROOT)) {
+            "go back", "back" -> "back" to "Android will perform one Back navigation."
+            "go home", "home screen" -> "home" to "Android will return to the Home screen."
+            "open notifications", "show notifications" -> "notifications" to "Android will open the notification shade."
+            "open quick settings", "show quick settings" -> "quick-settings" to "Android will open Quick Settings."
+            "show recent apps", "open recent apps" -> "recents" to "Android will show the recent-apps screen."
+            else -> null
+        }
+        if (navigation != null) return PendingDeviceAction(
+            "Confirm Android navigation",
+            navigation.second + " This uses the enabled PraiseJarvis Accessibility service after your confirmation.",
+            accessibilityCommand = Triple(navigation.first, "", "")
+        )
+        val longPress = Regex("^(?:long press|hold)\\s+(.+)$", RegexOption.IGNORE_CASE).matchEntire(text)
+        if (longPress != null) {
+            val target = longPress.groupValues[1].trim()
+            if (target.isNotBlank()) return PendingDeviceAction(
+                "Long-press a visible control",
+                "After confirmation, switch to the target app within 30 seconds. PraiseJarvis will request one long-press on the accessible control labelled '$target'.",
+                accessibilityCommand = Triple("long-press", target, "")
+            )
+        }
         val tap = Regex("^(?:tap|click|press)\\s+(.+)$", RegexOption.IGNORE_CASE).matchEntire(text)
         if (tap != null) {
             val target = tap.groupValues[1].trim()
