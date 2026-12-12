@@ -36,6 +36,8 @@ private class AvatarRenderer : GLSurfaceView.Renderer {
     private var angle = 0f
     private val projection = FloatArray(16)
     private val view = FloatArray(16)
+    private val baseView = FloatArray(16)
+    private val rotationMatrix = FloatArray(16)
     private val model = FloatArray(16)
     private val mvp = FloatArray(16)
     private var lastFrame = 0L
@@ -57,12 +59,15 @@ private class AvatarRenderer : GLSurfaceView.Renderer {
     override fun onSurfaceChanged(gl: javax.microedition.khronos.opengles.GL10?, width: Int, height: Int) {
         GLES20.glViewport(0,0,width,height)
         Matrix.perspectiveM(projection,0,38f,width.toFloat()/height.coerceAtLeast(1),0.1f,30f)
-        Matrix.setLookAtM(view,0,0f,0f,6.2f,0f,0f,0f,0f,1f,0f)
+        Matrix.setLookAtM(baseView,0,0f,0f,6.2f,0f,0f,0f,0f,1f,0f)
     }
     override fun onDrawFrame(gl: javax.microedition.khronos.opengles.GL10?) {
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
         GLES20.glUseProgram(program)
-        if (System.currentTimeMillis()-lastFrame>32) { angle += 0.22f; lastFrame=System.currentTimeMillis() }
+        if (System.currentTimeMillis()-lastFrame>32) { angle += 0.06f; lastFrame=System.currentTimeMillis() }
+        Matrix.setIdentityM(rotationMatrix, 0)
+        Matrix.rotateM(rotationMatrix, 0, angle, 0f, 1f, 0f)
+        Matrix.multiplyMM(view, 0, baseView, 0, rotationMatrix, 0)
         drawSphere(0f,0.9f,0f,0.78f,0.92f,0.98f,0.22f,0.30f,0.37f)
         drawSphere(0f,0.9f,0.48f,0.72f,0.90f,0.96f,0.65f,0.72f,0.78f)
         drawSphere(-0.32f,0.9f,1.08f,0.24f,0.06f,0.88f,0.98f,0.95f,0.45f)
@@ -116,7 +121,6 @@ private class AvatarRenderer : GLSurfaceView.Renderer {
         Matrix.setIdentityM(model, 0)
         // Keep each armor plate at its anatomical position while rotating its local surface.
         Matrix.translateM(model, 0, x, y, z)
-        Matrix.rotateM(model, 0, angle, 0f, 1f, 0f)
         Matrix.multiplyMM(mvp, 0, view, 0, model, 0)
         Matrix.multiplyMM(mvp, 0, projection, 0, mvp, 0)
         val pos = GLES20.glGetAttribLocation(program, "aPosition")
