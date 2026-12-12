@@ -46,7 +46,7 @@ class ScreenCaptureService : Service() {
 
         val resultCode = intent?.getIntExtra(EXTRA_RESULT_CODE, 0) ?: 0
         val data = if (Build.VERSION.SDK_INT >= 33) intent?.getParcelableExtra(EXTRA_DATA, Intent::class.java)
-                   else @Suppress("DEPRECATION") intent?.getParcelableExtra(EXTRA_DATA)
+                   else intent?.extras?.get(EXTRA_DATA) as? Intent
         if (resultCode == 0 || data == null) { stopSelf(); return START_NOT_STICKY }
 
         try {
@@ -102,7 +102,7 @@ class ScreenCaptureService : Service() {
         display?.release(); display = null
         reader?.close(); reader = null
         projection?.stop(); projection = null
-        if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE) else @Suppress("DEPRECATION") stopForeground(true)
+        if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE) else stopForeground(true)
     }
 
     private fun createChannel() {
