@@ -8,7 +8,6 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.PixelFormat
 import android.os.Build
-import android.os.IBinder
 import android.content.pm.ServiceInfo
 import android.provider.Settings
 import android.view.Gravity
@@ -119,8 +118,6 @@ class AvatarOverlayService : LifecycleService() {
         if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE) else stopForeground(true)
         super.onDestroy()
     }
-
-    override fun onBind(intent: Intent?): IBinder? = null
 
     companion object {
         const val ACTION_STATE = "com.praisejarvis.app.AVATAR_STATE"
