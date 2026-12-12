@@ -6,10 +6,52 @@ import android.view.accessibility.AccessibilityNodeInfo
 
 /**
  * Optional, user-enabled screen text reader. It stores a short local snapshot only
- * while the in-app switch is enabled. It does not click, type, or transmit screen text.
+ * while the in-app switch is enabled. Actions are limited to one queued action after explicit in-app confirmation.
  */
 class PraiseAccessibilityService : AccessibilityService() {
+    companion object {
+        /** Queue one action only after the user confirms it in the app. */
+        fun requestConfirmedAction(context: android.content.Context, kind: String, target: String, value: String = "") {
+            context.getSharedPreferences("praisejarvis_accessibility", MODE_PRIVATE).edit()
+                .putString("pending_kind", kind).putString("pending_target", target)
+                .putString("pending_value", value).putBoolean("pending_action", true).apply()
+        }
+    }
+
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        val actionPrefs = getSharedPreferences("praisejarvis_accessibility", MODE_PRIVATE)
+        if (actionPrefs.getBoolean("pending_action", false)) {
+            val root = rootInActiveWindow
+            if (root != null) {
+                try {
+                    val kind = actionPrefs.getString("pending_kind", "").orEmpty()
+                    val target = actionPrefs.getString("pending_target", "").orEmpty()
+                    val value = actionPrefs.getString("pending_value", "").orEmpty()
+                    val success = when (kind) {
+                        "tap" -> findMatchingNode(root, target)?.let { node ->
+                            try { node.isClickable && node.performAction(AccessibilityNodeInfo.ACTION_CLICK) }
+                            finally { node.recycle() }
+                        } ?: false
+                        "type" -> findMatchingNode(root, target)?.let { node ->
+                            try {
+                                if (!node.isEditable || node.isPassword) false else {
+                                    val args = android.os.Bundle().apply {
+                                        putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value)
+                                    }
+                                    node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+                                }
+                            } finally { node.recycle() }
+                        } ?: false
+                        "scroll-down" -> root.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
+                        "scroll-up" -> root.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)
+                        else -> false
+                    }
+                    actionPrefs.edit().putBoolean("last_action_success", success)
+                        .putString("last_action_result", if (success) "Confirmed accessibility action completed." else "No matching accessible control was found, or Android rejected the action.")
+                        .remove("pending_action").remove("pending_kind").remove("pending_target").remove("pending_value").apply()
+                } finally { root.recycle() }
+            }
+        }
         if (event == null) return
         val prefs = getSharedPreferences("praisejarvis_screen", MODE_PRIVATE)
         if (!prefs.getBoolean("screen_reading_enabled", false)) return
@@ -29,6 +71,21 @@ class PraiseAccessibilityService : AccessibilityService() {
         } finally {
             root.recycle()
         }
+    }
+
+    private fun findMatchingNode(node: AccessibilityNodeInfo?, query: String, depth: Int = 0): AccessibilityNodeInfo? {
+        if (node == null || depth > 18) return null
+        val needle = query.trim()
+        val text = node.text?.toString().orEmpty()
+        val description = node.contentDescription?.toString().orEmpty()
+        if (needle.isNotBlank() && (text.equals(needle, true) || description.equals(needle, true) ||
+                text.contains(needle, true) || description.contains(needle, true))) return AccessibilityNodeInfo.obtain(node)
+        for (i in 0 until node.childCount) {
+            val child = node.getChild(i) ?: continue
+            val found = try { findMatchingNode(child, query, depth + 1) } finally { child.recycle() }
+            if (found != null) return found
+        }
+        return null
     }
 
     private fun collectText(node: AccessibilityNodeInfo?, out: StringBuilder, depth: Int) {
