@@ -10,6 +10,7 @@ import com.google.ai.edge.litertlm.EngineConfig
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.MessageDigest
 import java.util.concurrent.Executors
 
 /**
@@ -27,6 +28,7 @@ class OfflineAssistant(
             "https://huggingface.co/litert-community/Qwen3-0.6B/resolve/e6687177e00897731e7716267eebd4eba0dde7c2/Qwen3-0.6B.litertlm"
         private const val MIN_MODEL_BYTES = 500L * 1024L * 1024L
         private const val MAX_MODEL_BYTES = 650L * 1024L * 1024L
+        private const val MODEL_SHA256 = "c5f39b4191926786c3e6668b62af4d6eb15248dfc7a5348252a9b406f33f2108"
     }
 
     private val engineExecutor = Executors.newSingleThreadExecutor()
@@ -93,6 +95,20 @@ class OfflineAssistant(
                     }
                     if (partial.length() !in MIN_MODEL_BYTES..MAX_MODEL_BYTES) {
                         throw IllegalStateException("Downloaded model size did not pass validation.")
+                    }
+                    publish("Verifying offline model integrity…", false)
+                    val digest = MessageDigest.getInstance("SHA-256")
+                    partial.inputStream().buffered().use { input ->
+                        val buffer = ByteArray(1024 * 1024)
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            digest.update(buffer, 0, count)
+                        }
+                    }
+                    val actualHash = digest.digest().joinToString("") { "%02x".format(it) }
+                    if (!actualHash.equals(MODEL_SHA256, ignoreCase = true)) {
+                        throw IllegalStateException("Model checksum mismatch. The download was rejected.")
                     }
                     if (modelFile.exists()) modelFile.delete()
                     if (!partial.renameTo(modelFile)) throw IllegalStateException("Could not save the model in app storage.")
