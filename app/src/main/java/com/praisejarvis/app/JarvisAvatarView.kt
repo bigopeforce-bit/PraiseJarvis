@@ -44,6 +44,9 @@ private class AvatarRenderer : GLSurfaceView.Renderer {
     private var lastFrame = 0L
     @Volatile private var activityState = 0 // 0 idle, 1 listening, 2 thinking, 3 speaking
     private var animationPhase = 0f
+    private lateinit var sphereVertices: java.nio.FloatBuffer
+    private lateinit var sphereIndices: java.nio.ShortBuffer
+    private var sphereIndexCount = 0
     fun setActivityState(state: String) {
         activityState = when {
             state.contains("LISTEN", ignoreCase = true) || state.contains("RECORD", ignoreCase = true) -> 1
@@ -62,6 +65,7 @@ private class AvatarRenderer : GLSurfaceView.Renderer {
             val fs = shader(GLES20.GL_FRAGMENT_SHADER, fragmentShader)
             GLES20.glAttachShader(it, vs); GLES20.glAttachShader(it, fs); GLES20.glLinkProgram(it)
         }
+        buildSphereMesh()
     }
     private fun shader(type: Int, source: String): Int {
         val s = GLES20.glCreateShader(type)
@@ -112,49 +116,55 @@ private class AvatarRenderer : GLSurfaceView.Renderer {
         drawSphere(-0.48f,-1.15f + armSwing * 0.08f,0f,0.38f,0.82f,0.38f,0.43f,0.58f,0.68f)
         drawSphere(0.48f,-1.15f - armSwing * 0.08f,0f,0.38f,0.82f,0.38f,0.43f,0.58f,0.68f)
     }
-    private fun drawSphere(x:Float,y:Float,z:Float,sx:Float,sy:Float,sz:Float,r:Float,g:Float,b:Float) {
-        // Build a correctly indexed triangle surface rather than joining latitude
-        // rings into one malformed strip. This keeps the model portable on GLES 2.
+    private fun buildSphereMesh() {
         val vertices = ArrayList<Float>()
+        val indices = ArrayList<Short>()
         val latitudes = 18
         val longitudes = 24
         for (i in 0..latitudes) {
             val lat = Math.PI * (-0.5 + i.toDouble() / latitudes)
             for (j in 0..longitudes) {
                 val lon = 2.0 * Math.PI * j.toDouble() / longitudes
-                vertices.add((sx * cos(lat) * cos(lon)).toFloat())
-                vertices.add((sy * sin(lat)).toFloat())
-                vertices.add((sz * cos(lat) * sin(lon)).toFloat())
+                vertices.add((cos(lat) * cos(lon)).toFloat())
+                vertices.add(sin(lat).toFloat())
+                vertices.add((cos(lat) * sin(lon)).toFloat())
             }
         }
-        val indices = ArrayList<Short>()
         for (i in 0 until latitudes) {
             for (j in 0 until longitudes) {
                 val a = (i * (longitudes + 1) + j).toShort()
-                val bIndex = (a.toInt() + longitudes + 1).toShort()
+                val b = (a.toInt() + longitudes + 1).toShort()
                 val c = (a.toInt() + 1).toShort()
-                val d = (bIndex.toInt() + 1).toShort()
-                indices.add(a); indices.add(bIndex); indices.add(c)
-                indices.add(c); indices.add(bIndex); indices.add(d)
+                val d = (b.toInt() + 1).toShort()
+                indices.add(a); indices.add(b); indices.add(c)
+                indices.add(c); indices.add(b); indices.add(d)
             }
         }
-        val vertexBuffer = java.nio.ByteBuffer.allocateDirect(vertices.size * 4)
-            .order(java.nio.ByteOrder.nativeOrder()).asFloatBuffer()
-        vertices.forEach { vertexBuffer.put(it) }; vertexBuffer.position(0)
-        val indexBuffer = java.nio.ByteBuffer.allocateDirect(indices.size * 2)
-            .order(java.nio.ByteOrder.nativeOrder()).asShortBuffer()
-        indices.forEach { indexBuffer.put(it) }; indexBuffer.position(0)
+        sphereVertices = java.nio.ByteBuffer.allocateDirect(vertices.size * 4)
+            .order(java.nio.ByteOrder.nativeOrder()).asFloatBuffer().apply {
+                vertices.forEach { put(it) }; position(0)
+            }
+        sphereIndices = java.nio.ByteBuffer.allocateDirect(indices.size * 2)
+            .order(java.nio.ByteOrder.nativeOrder()).asShortBuffer().apply {
+                indices.forEach { put(it) }; position(0)
+            }
+        sphereIndexCount = indices.size
+    }
+
+    private fun drawSphere(x:Float,y:Float,z:Float,sx:Float,sy:Float,sz:Float,r:Float,g:Float,b:Float) {
         Matrix.setIdentityM(model, 0)
-        // Keep each armor plate at its anatomical position while rotating its local surface.
         Matrix.translateM(model, 0, x, y, z)
+        Matrix.scaleM(model, 0, sx, sy, sz)
         Matrix.multiplyMM(mvp, 0, view, 0, model, 0)
         Matrix.multiplyMM(mvp, 0, projection, 0, mvp, 0)
         val pos = GLES20.glGetAttribLocation(program, "aPosition")
         GLES20.glEnableVertexAttribArray(pos)
-        GLES20.glVertexAttribPointer(pos, 3, GLES20.GL_FLOAT, false, 0, vertexBuffer)
+        sphereVertices.position(0)
+        sphereIndices.position(0)
+        GLES20.glVertexAttribPointer(pos, 3, GLES20.GL_FLOAT, false, 0, sphereVertices)
         GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(program, "uMvp"), 1, false, mvp, 0)
         GLES20.glUniform4f(GLES20.glGetUniformLocation(program, "uColor"), r, g, b, 1f)
-        GLES20.glDrawElements(GLES20.GL_TRIANGLES, indices.size, GLES20.GL_UNSIGNED_SHORT, indexBuffer)
+        GLES20.glDrawElements(GLES20.GL_TRIANGLES, sphereIndexCount, GLES20.GL_UNSIGNED_SHORT, sphereIndices)
         GLES20.glDisableVertexAttribArray(pos)
     }
 }
