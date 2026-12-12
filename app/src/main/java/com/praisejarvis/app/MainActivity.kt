@@ -24,7 +24,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.viewinterop.AndroidView
+import io.github.sceneview.SceneView
+import io.github.sceneview.ModelNode
+import io.github.sceneview.rememberModelInstance
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -580,6 +582,28 @@ private val Night = Color(0xFF050B14)
 private val Cyan = Color(0xFF55DDF5)
 
 @Composable
+private fun PraiseJarvisAvatarScene(status: String, modifier: Modifier = Modifier) {
+    val animation = when {
+        status.contains("LISTEN", ignoreCase = true) || status.contains("RECORD", ignoreCase = true) -> "JARVIS_Listening_Animation"
+        status.contains("THINK", ignoreCase = true) || status.contains("PROCESS", ignoreCase = true) ||
+            status.contains("CONNECT", ignoreCase = true) -> "JARVIS_Thinking_Animation"
+        status.contains("SPEAK", ignoreCase = true) -> "JARVIS_Speaking_Animation"
+        else -> "JARVIS_Idle_Animation"
+    }
+    SceneView(modifier = modifier) {
+        rememberModelInstance(modelLoader, "models/praisejarvis_armor.glb")?.let { instance ->
+            ModelNode(
+                modelInstance = instance,
+                scaleToUnits = 2.15f,
+                autoAnimate = false,
+                animationName = animation,
+                animationLoop = true,
+                animationSpeed = 1.0f
+            )
+        }
+    }
+}
+@Composable
 fun PraiseJarvisScreen(
     command: String,
     onCommandChange: (String) -> Unit,
@@ -658,7 +682,10 @@ fun PraiseJarvisScreen(
             Text("PRAISEJARVIS", color = Cyan, fontSize = 25.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
             Text("YOUR PERSONAL AI. YOUR ANDROID. YOUR JARVIS.", color = Color.LightGray, fontSize = 9.sp, letterSpacing = 1.sp)
             Spacer(Modifier.height(36.dp))
-            AndroidView(factory = { context -> JarvisAvatarView(context) }, update = { avatar -> avatar.setActivityState(if (busy) "THINKING" else status) }, modifier = Modifier.fillMaxWidth().height(280.dp))
+            PraiseJarvisAvatarScene(
+                status = if (busy) "THINKING" else status,
+                modifier = Modifier.fillMaxWidth().height(300.dp)
+            )
             Spacer(Modifier.height(18.dp))
             Surface(color = Color(0xFF102235), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(14.dp)) {
