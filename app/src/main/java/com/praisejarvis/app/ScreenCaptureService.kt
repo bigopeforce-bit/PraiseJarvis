@@ -38,6 +38,10 @@ class ScreenCaptureService : Service() {
     private val handler = Handler(Looper.getMainLooper())
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (!getSharedPreferences("praisejarvis_screen", MODE_PRIVATE).getBoolean("screen_reading_enabled", false)) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
         createChannel()
         val notification = Notification.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_menu_view)
@@ -71,6 +75,13 @@ class ScreenCaptureService : Service() {
             )
             reader?.setOnImageAvailableListener({ source ->
                 val image = source.acquireLatestImage() ?: return@setOnImageAvailableListener
+                val prefs = getSharedPreferences("praisejarvis_screen", MODE_PRIVATE)
+                if (!prefs.getBoolean("screen_reading_enabled", false)) {
+                    image.close()
+                    releaseCapture()
+                    stopSelf()
+                    return@setOnImageAvailableListener
+                }
                 var bitmap: Bitmap? = null
                 try {
                     val plane = image.planes[0]
@@ -82,15 +93,27 @@ class ScreenCaptureService : Service() {
                     bitmap = Bitmap.createBitmap(padded, 0, 0, width, height)
                     padded.recycle()
                     val file = File(filesDir, "latest_screen_capture.png")
+                    if (!prefs.getBoolean("screen_reading_enabled", false)) {
+                        bitmap?.recycle()
+                        image.close()
+                        releaseCapture()
+                        stopSelf()
+                        return@setOnImageAvailableListener
+                    }
                     FileOutputStream(file).use { bitmap!!.compress(Bitmap.CompressFormat.PNG, 88, it) }
-                    getSharedPreferences("praisejarvis_screen", MODE_PRIVATE).edit()
+                    prefs.edit()
                         .putString("latest_screen_image", file.absolutePath)
                         .putLong("latest_screen_image_time", System.currentTimeMillis())
                         .apply()
-                    val prefs = getSharedPreferences("praisejarvis_screen", MODE_PRIVATE)
                     val completed = AtomicInteger(0)
                     fun finishAnalysis() {
                         if (completed.incrementAndGet() == 2) {
+                            if (!prefs.getBoolean("screen_reading_enabled", false)) {
+                                file.delete()
+                                prefs.edit().remove("latest_screen_text").remove("latest_screen_time")
+                                    .remove("latest_screen_image").remove("latest_screen_image_time")
+                                    .remove("latest_screen_labels").remove("latest_screen_labels_time").apply()
+                            }
                             bitmap?.recycle()
                             image.close()
                             handler.postDelayed({ releaseCapture(); stopSelf() }, 250)
@@ -100,8 +123,10 @@ class ScreenCaptureService : Service() {
                     val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
                     recognizer.process(input)
                         .addOnSuccessListener { result ->
-                            prefs.edit().putString("latest_screen_text", result.text.take(12000))
-                                .putLong("latest_screen_time", System.currentTimeMillis()).apply()
+                            if (prefs.getBoolean("screen_reading_enabled", false)) {
+                                prefs.edit().putString("latest_screen_text", result.text.take(12000))
+                                    .putLong("latest_screen_time", System.currentTimeMillis()).apply()
+                            }
                         }
                         .addOnFailureListener {
                             prefs.edit().putString("latest_screen_text", "").apply()
@@ -116,10 +141,12 @@ class ScreenCaptureService : Service() {
                     val labeler = ImageLabeling.getClient(ImageLabelerOptions.DEFAULT_OPTIONS)
                     labeler.process(input)
                         .addOnSuccessListener { labels ->
-                            val summary = labels.sortedByDescending { it.confidence }.take(8)
-                                .joinToString(", ") { "${it.text} (${(it.confidence * 100).toInt()}%)" }
-                            prefs.edit().putString("latest_screen_labels", summary)
-                                .putLong("latest_screen_labels_time", System.currentTimeMillis()).apply()
+                            if (prefs.getBoolean("screen_reading_enabled", false)) {
+                                val summary = labels.sortedByDescending { it.confidence }.take(8)
+                                    .joinToString(", ") { "${it.text} (${(it.confidence * 100).toInt()}%)" }
+                                prefs.edit().putString("latest_screen_labels", summary)
+                                    .putLong("latest_screen_labels_time", System.currentTimeMillis()).apply()
+                            }
                         }
                         .addOnFailureListener {
                             prefs.edit().remove("latest_screen_labels")
