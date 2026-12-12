@@ -547,7 +547,7 @@ fun PraiseJarvisScreen(
             Text("PRAISEJARVIS", color = Cyan, fontSize = 25.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
             Text("YOUR PERSONAL AI. YOUR ANDROID. YOUR JARVIS.", color = Color.LightGray, fontSize = 9.sp, letterSpacing = 1.sp)
             Spacer(Modifier.height(36.dp))
-            AndroidView(factory = { context -> JarvisAvatarView(context) }, modifier = Modifier.fillMaxWidth().height(280.dp))
+            AndroidView(factory = { context -> JarvisAvatarView(context) }, update = { avatar -> avatar.setActivityState(if (busy) "THINKING" else status) }, modifier = Modifier.fillMaxWidth().height(280.dp))
             Spacer(Modifier.height(18.dp))
             Surface(color = Color(0xFF102235), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(14.dp)) {
