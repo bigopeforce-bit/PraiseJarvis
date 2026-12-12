@@ -125,7 +125,15 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                     val manager = getSystemService(MEDIA_PROJECTION_SERVICE) as android.media.projection.MediaProjectionManager
                     screenCaptureLauncher.launch(manager.createScreenCaptureIntent())
                 },
-                onScreenToggle = { enabled -> getSharedPreferences("praisejarvis_screen", MODE_PRIVATE).edit().putBoolean("screen_reading_enabled", enabled).apply(); if (!enabled) getSharedPreferences("praisejarvis_screen", MODE_PRIVATE).edit().remove("latest_screen_text").apply() },
+                onScreenToggle = { enabled ->
+                    val screenPrefs = getSharedPreferences("praisejarvis_screen", MODE_PRIVATE)
+                    screenPrefs.edit().putBoolean("screen_reading_enabled", enabled).apply()
+                    if (!enabled) {
+                        getFileStreamPath("latest_screen_capture.png").delete()
+                        screenPrefs.edit().remove("latest_screen_text").remove("latest_screen_time")
+                            .remove("latest_screen_image").remove("latest_screen_image_time").apply()
+                    }
+                },
                 onClearMemory = {
                     synchronized(chatHistory) { while (chatHistory.length() > 0) chatHistory.remove(0) }
                     memoryPreferences.edit().remove("chat_history").apply()
