@@ -630,7 +630,7 @@ fun PraiseJarvisScreen(
                         Button(onClick = onAskAboutScreen, modifier = Modifier.weight(1f), enabled = screenReading) { Text("ASK ABOUT SCREEN", fontSize = 9.sp) }
                     }
                     Text("Capture uses Android consent. OCR and coarse image labels run on-device; labels can be inaccurate. Screen text and labels are shared with AI only when you tap Ask About Screen.", color = Color(0xFF91A8B9), fontSize = 10.sp)
-                    Text("To enable screen actions, open Android Accessibility settings and switch on PraiseJarvis. Commands: tap [button text] • type [text] into [field label] • scroll down/up. Every action asks you to confirm first; password fields are blocked.", color = Color(0xFF91A8B9), fontSize = 10.sp)
+                    Text("To enable screen actions, open Android Accessibility settings and switch on PraiseJarvis. Commands: tap/long press [label] • type [text] into [field label] • scroll down/up • go back/home • open notifications/quick settings • show recent apps. Every action asks you to confirm first; password fields are blocked.", color = Color(0xFF91A8B9), fontSize = 10.sp)
                 }
             }
             Surface(color = Color(0xFF102235), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
@@ -676,7 +676,7 @@ fun PraiseJarvisScreen(
                 }
             }
             Spacer(Modifier.height(14.dp))
-            Text("ANDROID 10+  •  BUILD 1.2.0", color = Color(0xFF7893A8), fontSize = 10.sp)
+            Text("ANDROID 10+  •  BUILD 1.4.0", color = Color(0xFF7893A8), fontSize = 10.sp)
         }
     }
 }
