@@ -418,6 +418,8 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         textToSpeech?.stop()
         textToSpeech?.shutdown()
         networkExecutor.shutdownNow()
+        offlineAssistant?.close()
+        offlineAssistant = null
         super.onDestroy()
     }
 }
