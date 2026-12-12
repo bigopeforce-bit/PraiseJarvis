@@ -41,6 +41,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
     private var speechCallback: ((String) -> Unit)? = null
     private val networkExecutor = Executors.newSingleThreadExecutor()
     private var previousResponseId: String? = null
+    private var currentLanguageTag: String = "en-GB"
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -56,6 +57,8 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
             var feedback by remember { mutableStateOf("Good day. PraiseJarvis is ready. Configure your secure AI server to begin.") }
             var busy by remember { mutableStateOf(false) }
             var showSettings by remember { mutableStateOf(false) }
+            var languageTag by remember { mutableStateOf(preferences.getString("language_tag", "en-GB") ?: "en-GB") }
+            currentLanguageTag = languageTag
 
             PraiseJarvisScreen(
                 command = command,
@@ -65,6 +68,13 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                 status = status,
                 feedback = feedback,
                 busy = busy,
+                languageTag = languageTag,
+                onLanguageChange = { selected ->
+                    languageTag = selected
+                    currentLanguageTag = selected
+                    preferences.edit().putString("language_tag", selected).apply()
+                    textToSpeech?.language = Locale.forLanguageTag(selected)
+                },
                 onSettings = { showSettings = true },
                 onSaveEndpoint = {
                     val cleaned = endpoint.trim().trimEnd('/')
@@ -210,14 +220,17 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
             })
             val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault())
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.forLanguageTag(currentLanguageTag))
             }
             recognizer.startListening(intent)
         }
     }
 
     private fun speak(message: String) {
-        if (speakReady) textToSpeech?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "praisejarvis_reply")
+        if (speakReady) {
+            textToSpeech?.language = Locale.forLanguageTag(currentLanguageTag)
+            textToSpeech?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "praisejarvis_reply")
+        }
     }
 
     override fun onInit(status: Int) {
@@ -246,6 +259,8 @@ fun PraiseJarvisScreen(
     status: String,
     feedback: String,
     busy: Boolean,
+    languageTag: String,
+    onLanguageChange: (String) -> Unit,
     onSettings: () -> Unit,
     onSaveEndpoint: () -> Unit,
     onMicClick: () -> Unit,
@@ -255,13 +270,34 @@ fun PraiseJarvisScreen(
         background = Night, surface = Color(0xFF101C2A), primary = Cyan,
         onBackground = Color(0xFFEAF7FF), onSurface = Color(0xFFEAF7FF)
     )) {
+        var languageMenu by remember { mutableStateOf(false) }
         Column(
             modifier = Modifier.fillMaxSize()
                 .background(Brush.verticalGradient(listOf(Color(0xFF10243A), Night)))
                 .padding(horizontal = 22.dp, vertical = 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Box {
+                    TextButton(onClick = { languageMenu = true }) {
+                        Text("LANGUAGE: " + when (languageTag) {
+                            "yo-NG" -> "YORÙBÁ"
+                            "ig-NG" -> "IGBO"
+                            "ha-NG" -> "HAUSA"
+                            "en-NG" -> "NIGERIAN ENGLISH"
+                            "pcm-NG" -> "PIDGIN"
+                            else -> "ENGLISH"
+                        }, color = Cyan)
+                    }
+                    DropdownMenu(expanded = languageMenu, onDismissRequest = { languageMenu = false }) {
+                        listOf("English (UK)" to "en-GB", "Nigerian English" to "en-NG", "Yorùbá" to "yo-NG", "Igbo" to "ig-NG", "Hausa" to "ha-NG", "Nigerian Pidgin" to "pcm-NG").forEach { (label, tag) ->
+                            DropdownMenuItem(text = { Text(label) }, onClick = {
+                                onLanguageChange(tag)
+                                languageMenu = false
+                            })
+                        }
+                    }
+                }
                 TextButton(onClick = onSettings) { Text("⚙ AI SETTINGS", color = Cyan) }
             }
             Spacer(Modifier.height(4.dp))
@@ -303,7 +339,7 @@ fun PraiseJarvisScreen(
                 }
             }
             Spacer(Modifier.height(14.dp))
-            Text("ANDROID 10+  •  BUILD 0.3.0", color = Color(0xFF7893A8), fontSize = 10.sp)
+            Text("ANDROID 10+  •  BUILD 0.4.0", color = Color(0xFF7893A8), fontSize = 10.sp)
         }
     }
 }
