@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.os.Build
 import android.net.Uri
 import android.provider.Settings
 import android.provider.AlarmClock
@@ -149,7 +150,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                     languageTag = selected
                     currentLanguageTag = selected
                     preferences.edit().putString("language_tag", selected).apply()
-                    textToSpeech?.language = Locale.forLanguageTag(selected)
+                    configureSpeechLanguage(selected, true)
                 },
                 screenReadingInitial = getSharedPreferences("praisejarvis_screen", MODE_PRIVATE).getBoolean("screen_reading_enabled", false),
                 onAskAboutScreen = {
@@ -372,6 +373,30 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
             "open display settings" -> Intent(Settings.ACTION_DISPLAY_SETTINGS)
             "open camera", "launch camera" -> Intent("android.media.action.IMAGE_CAPTURE")
             "open dialer", "open phone", "open phone app" -> Intent(Intent.ACTION_DIAL)
+            else -> null
+        }
+        val navigation = Regex("^\\s*(?:navigate to|directions to|map)\\s+(.+?)\\s*$", RegexOption.IGNORE_CASE).matchEntire(message)
+        if (navigation != null) {
+            val destination = navigation.groupValues[1].trim()
+            val mapIntent = Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(destination)))
+            return try { startActivity(mapIntent); "Opened Android Maps for $destination. Review the route before starting navigation." }
+            catch (_: Exception) { "No compatible maps app could open the requested destination." }
+        }
+        val webSearch = Regex("^\\s*(?:search web for|google)\\s+(.+?)\\s*$", RegexOption.IGNORE_CASE).matchEntire(message)
+        if (webSearch != null) {
+            val query = webSearch.groupValues[1].trim()
+            val searchIntent = Intent(Intent.ACTION_WEB_SEARCH).putExtra(android.app.SearchManager.QUERY, query)
+            return try { startActivity(searchIntent); "Opened a web search for $query." }
+            catch (_: Exception) { "No compatible web search app could open that query." }
+        }
+        val intent = when (normalized) {
+            "open settings", "open phone settings", "show settings" -> Intent(Settings.ACTION_SETTINGS)
+            "open wifi settings", "open wi-fi settings" -> Intent(Settings.ACTION_WIFI_SETTINGS)
+            "open bluetooth settings" -> Intent(Settings.ACTION_BLUETOOTH_SETTINGS)
+            "open sound settings" -> Intent(Settings.ACTION_SOUND_SETTINGS)
+            "open display settings" -> Intent(Settings.ACTION_DISPLAY_SETTINGS)
+            "open camera", "launch camera" -> Intent("android.media.action.IMAGE_CAPTURE")
+            "open dialer", "open phone", "open phone app" -> Intent(Intent.ACTION_DIAL)
             else -> {
                 val appRequest = Regex("^\\s*(?:open|launch|start)\\s+(.+?)\\s*$", RegexOption.IGNORE_CASE).matchEntire(message)?.groupValues?.get(1)
                     ?: return null
@@ -523,7 +548,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
             return
         }
         speechRecognizer?.destroy()
-        speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this).also { recognizer ->
+        speechRecognizer = (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && SpeechRecognizer.isOnDeviceRecognitionAvailable(this)) SpeechRecognizer.createOnDeviceSpeechRecognizer(this) else SpeechRecognizer.createSpeechRecognizer(this)).also { recognizer ->
             recognizer.setRecognitionListener(object : RecognitionListener {
                 override fun onReadyForSpeech(params: Bundle?) { runOnUiThread { assistantStatusCallback?.invoke("LISTENING • READY") } }
                 override fun onBeginningOfSpeech() { runOnUiThread { assistantStatusCallback?.invoke("LISTENING • HEARING YOU") } }
@@ -570,15 +595,36 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
             val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.forLanguageTag(currentLanguageTag))
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, currentLanguageTag)
+                putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
                 putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             }
             recognizer.startListening(intent)
         }
     }
 
+    private fun configureSpeechLanguage(tag: String, reportFallback: Boolean): Boolean {
+        val engine = textToSpeech ?: return false
+        val requested = Locale.forLanguageTag(tag)
+        val availability = engine.isLanguageAvailable(requested)
+        return if (availability >= TextToSpeech.LANG_AVAILABLE) {
+            engine.language = requested
+            true
+        } else {
+            engine.language = Locale.UK
+            if (reportFallback) {
+                assistantFeedbackCallback?.invoke(
+                    "The installed Android speech engine does not provide a voice for $tag. Spoken replies will use English (UK); written AI replies can still use your selected language. Install the language voice in your phone's Text-to-speech settings to enable it."
+                )
+            }
+            false
+        }
+    }
+
     private fun speak(message: String) {
         if (speakReady) {
-            textToSpeech?.language = Locale.forLanguageTag(currentLanguageTag)
+            configureSpeechLanguage(currentLanguageTag, false)
             assistantStatusCallback?.invoke("SPEAKING")
             textToSpeech?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "praisejarvis_reply")
         }
@@ -587,7 +633,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
     override fun onInit(status: Int) {
         speakReady = status == TextToSpeech.SUCCESS
         if (speakReady) {
-            textToSpeech?.language = Locale.UK
+            configureSpeechLanguage(currentLanguageTag, false)
             textToSpeech?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                 override fun onStart(utteranceId: String?) { runOnUiThread { assistantStatusCallback?.invoke("SPEAKING") } }
                 override fun onDone(utteranceId: String?) { runOnUiThread { assistantStatusCallback?.invoke("SYSTEM STANDBY") } }
