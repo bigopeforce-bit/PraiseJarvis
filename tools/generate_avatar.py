@@ -118,7 +118,10 @@ def add_box(name, loc, scale, mat, weights, bevel=0.06):
         mod = obj.modifiers.new("Machined edge radii", "BEVEL")
         mod.width = bevel
         mod.segments = 3
-        obj.modifiers.new("Weighted corner normals", "WEIGHTED_NORMAL")
+        bpy.context.view_layer.objects.active = obj
+        bpy.ops.object.modifier_apply(modifier=mod.name)
+        normal = obj.modifiers.new("Weighted corner normals", "WEIGHTED_NORMAL")
+        bpy.ops.object.modifier_apply(modifier=normal.name)
     return bind(obj, weights)
 
 def add_cylinder(name, loc, radius, depth, mat, weights, direction=(0,0,1), vertices=24):
@@ -131,7 +134,10 @@ def add_cylinder(name, loc, radius, depth, mat, weights, direction=(0,0,1), vert
     bevel = obj.modifiers.new("Precision bevel", "BEVEL")
     bevel.width = min(radius * 0.12, 0.035)
     bevel.segments = 2
-    obj.modifiers.new("Weighted normals", "WEIGHTED_NORMAL")
+    bpy.context.view_layer.objects.active = obj
+    bpy.ops.object.modifier_apply(modifier=bevel.name)
+    normal = obj.modifiers.new("Weighted normals", "WEIGHTED_NORMAL")
+    bpy.ops.object.modifier_apply(modifier=normal.name)
     return bind(obj, weights)
 
 # Flexible under-suit and joint volumes use blended skin weights at articulation points.
@@ -276,7 +282,6 @@ bpy.ops.export_scene.gltf(
     export_nla_strips=True,
     export_skins=True,
     export_materials="EXPORT",
-    export_apply=True,
     export_yup=True,
 )
 print("PraiseJarvis skinned humanoid exported:", out_path)
