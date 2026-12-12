@@ -43,7 +43,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
     private var speakReady = false
     private var speechCallback: ((String) -> Unit)? = null
     private val networkExecutor = Executors.newSingleThreadExecutor()
-    private val chatHistory = org.json.JSONArray()
+    private val chatHistory = org.json.JSONArray()\n    private val memoryPreferences by lazy { getSharedPreferences("praisejarvis_memory", MODE_PRIVATE) }
     private var currentLanguageTag: String = "en-GB"
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -52,7 +52,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         val permissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             if (granted) beginListening() else speechCallback?.invoke("Microphone permission was not granted.")
         }
-        val preferences = getSharedPreferences("praisejarvis", MODE_PRIVATE)
+        val preferences = getSharedPreferences("praisejarvis", MODE_PRIVATE)\n        try {\n            val saved = memoryPreferences.getString("chat_history", "[]") ?: "[]"\n            val restored = org.json.JSONArray(saved)\n            for (i in 0 until minOf(restored.length(), 20)) chatHistory.put(restored.getJSONObject(i))\n        } catch (_: Exception) { memoryPreferences.edit().remove("chat_history").apply() }
         setContent {
             var command by remember { mutableStateOf("") }
             
@@ -76,7 +76,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                     preferences.edit().putString("language_tag", selected).apply()
                     textToSpeech?.language = Locale.forLanguageTag(selected)
                 },
-                onToggleOverlay = {
+                onClearMemory = {\n                    synchronized(chatHistory) { while (chatHistory.length() > 0) chatHistory.remove(0) }\n                    memoryPreferences.edit().remove("chat_history").apply()\n                    feedback = "Conversation memory cleared from this device."\n                },\n                onToggleOverlay = {
                     if (Settings.canDrawOverlays(this)) startService(Intent(this, AvatarOverlayService::class.java))
                     else startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
                 },
@@ -267,7 +267,7 @@ fun PraiseJarvisScreen(
     busy: Boolean,
     languageTag: String,
     onLanguageChange: (String) -> Unit,
-    onToggleOverlay: () -> Unit,
+    onToggleOverlay: () -> Unit,\n    onClearMemory: () -> Unit,
     onMicClick: () -> Unit,
     onSend: () -> Unit
 ) {
@@ -303,7 +303,7 @@ fun PraiseJarvisScreen(
                         }
                     }
                 }
-                TextButton(onClick = onToggleOverlay) { Text("FLOATING AVATAR", color = Cyan) }
+                Row(verticalAlignment = Alignment.CenterVertically) {\n                    TextButton(onClick = onClearMemory) { Text("CLEAR MEMORY", color = Color(0xFFFFB86B), fontSize = 10.sp) }\n                    TextButton(onClick = onToggleOverlay) { Text("FLOATING AVATAR", color = Cyan) }\n                }
             }
             Spacer(Modifier.height(4.dp))
             Text("PRAISEJARVIS", color = Cyan, fontSize = 25.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
