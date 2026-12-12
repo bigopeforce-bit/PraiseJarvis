@@ -104,7 +104,10 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                 }
             }
             offlineAssistant = offline
-            
+            DisposableEffect(offline) {
+                onDispose { offline.close() }
+            }
+
             var languageTag by remember { mutableStateOf(preferences.getString("language_tag", "en-GB") ?: "en-GB") }
             currentLanguageTag = languageTag
 
@@ -514,6 +517,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                     }
                     runOnUiThread {
                         speechPartialCallback = null
+                        speechCallback = null
                         assistantStatusCallback?.invoke("SYSTEM STANDBY")
                         assistantFeedbackCallback?.invoke(message)
                     }
@@ -522,7 +526,9 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                     val words = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.trim()
                     runOnUiThread {
                         speechPartialCallback = null
-                        if (!words.isNullOrBlank()) speechCallback?.invoke(words)
+                        val completedCallback = speechCallback
+                        speechCallback = null
+                        if (!words.isNullOrBlank()) completedCallback?.invoke(words)
                         else {
                             assistantStatusCallback?.invoke("SYSTEM STANDBY")
                             assistantFeedbackCallback?.invoke("I didn't catch a command. Please try again or type it.")
