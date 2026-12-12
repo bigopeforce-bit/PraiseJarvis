@@ -2,7 +2,7 @@
 
 Standalone native Android AI assistant. Minimum Android 10 (API 29).
 
-## Current implementation (1.0.0 development line)
+## Current implementation (1.1.0 development line)
 
 - Kotlin + Jetpack Compose command-center interface.
 - Animated OpenGL ES robotic avatar with improved mesh geometry and armor detailing, in-app and draggable floating overlay (requires Android's display-over-other-apps permission).
@@ -23,7 +23,7 @@ Open this repository in Android Studio and build the app debug variant, or use t
 
 - Replace the procedural avatar with a detailed, rigged humanoid 3D asset and richer animation/expression states.
 - Add permission-led MediaProjection image capture for visual screen understanding; current screen awareness reads accessible text only.
-- Expand the scoped Android action system and add explicit confirmation workflows for consequential actions. Current local shortcuts only open apps/screens and never place calls or send messages.
+- Scoped Android action intents: confirmed dialler prefill, SMS composer prefill, alarm editor and calendar event draft. These hand off to Android system apps; the user reviews and completes calls, messages, alarms and events. Local shortcuts also open apps and settings screens.
 - Improve voice activity feedback, interruption handling, and language fallback.
 - Add automated tests and physical-device compatibility testing across Android 10+.
 - Add an on-device/offline assistant fallback beyond basic UI behavior. The current AI conversation requires an internet connection.
@@ -41,3 +41,8 @@ Open this repository in Android Studio and build the app debug variant, or use t
 ## 1.0.0 implementation note
 
 The screen-capture pipeline now performs on-device Latin-script OCR with ML Kit after the system consent prompt. The user explicitly initiates the capture and then separately requests that extracted text be sent to the community AI service. This is real screen-text extraction, not a claim of complete visual intelligence. The model and avatar/automation work remain separate outstanding milestones.
+
+
+## 1.1.0 confirmed device actions
+
+The command console and speech path recognise `call <number>`, `text <number> saying <message>`, `set alarm for HH:MM`, and `add calendar event <title>`. PraiseJarvis shows an in-app confirmation before handing each request to Android. Calling opens the dialler only; texting opens a prefilled composer and never taps Send; alarm and calendar actions open system editors for user review. Device/OEM support varies. This is a safe intent hand-off layer, not unrestricted background control of other apps.
