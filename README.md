@@ -2,9 +2,10 @@
 
 Standalone native Android AI assistant. Minimum Android 10 (API 29).
 
-## Current implementation (1.4.0 development line)
+## Current implementation (1.5.0 development line)
 
 - Kotlin + Jetpack Compose command-center interface.
+- Imported PraiseJarvis armored humanoid GLB rendered with SceneView/Filament on OpenGL ES 3 devices. The bundled compact model has a 56-node articulated hierarchy, reusable metallic armor meshes, four PBR materials and separate looping idle/listening/thinking/speaking animation clips. On devices without OpenGL ES 3, the main screen falls back to the existing OpenGL ES 2 procedural avatar. The floating overlay still uses the procedural avatar. This is a stylised original armored robot, not a photorealistic Iron Man replica; its parts are node-rigged rather than a deforming skinned character.
 - Animated OpenGL ES robotic avatar with improved mesh geometry and armor detailing, in-app and draggable floating overlay (requires Android's display-over-other-apps permission). The avatar now responds to idle, listening, processing and speaking states with eye illumination, body bob, arm/forearm gestures and a speech-reactive jaw. Sphere geometry is cached to reduce frame-time allocations. This remains a procedural articulated approximation, not an imported skeletal humanoid or phoneme-accurate lip-sync.
 - Android speech recognition and text-to-speech. Language availability and voice quality depend on the device's installed speech services.
 - Language selector: English (UK), Nigerian English, Yoruba, Igbo, Hausa and Nigerian Pidgin. Speech recognition for every language is not guaranteed by every Android provider.
@@ -21,7 +22,7 @@ Open this repository in Android Studio and build the app debug variant, or use t
 
 ## Remaining development
 
-- Replace the procedural avatar with a detailed, rigged humanoid 3D asset and richer animation/expression states.
+- Improve the stylised node-rigged avatar toward a higher-detail skinned humanoid, and bring the imported 3D renderer into the floating overlay with robust low-memory lifecycle handling.
 - Extend coarse on-device image labels into fuller visual screen understanding; the offline Qwen text model does not accept images.
 - Scoped Android action intents: confirmed dialler prefill, SMS composer prefill, alarm editor and calendar event draft. These hand off to Android system apps; the user reviews and completes calls, messages, alarms and events. Local shortcuts also open apps and settings screens.
 - Improve voice activity feedback, interruption handling, and language fallback.
