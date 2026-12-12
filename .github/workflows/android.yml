@@ -35,8 +35,8 @@ jobs:
       - name: Generate skinned JARVIS humanoid avatar
         run: |
           sudo apt-get update
-          sudo apt-get install -y blender
-          blender --background --python tools/generate_avatar.py -- app/src/main/avatar/praisejarvis_armor.glb
+          sudo apt-get install -y blender python3-numpy
+          blender --background --python-expr "import sys; sys.path.append('/usr/lib/python3/dist-packages')" --python tools/generate_avatar.py -- app/src/main/avatar/praisejarvis_armor.glb
           gzip -n -f app/src/main/avatar/praisejarvis_armor.glb
       - name: Build debug APK
         run: gradle --no-daemon assembleDebug
