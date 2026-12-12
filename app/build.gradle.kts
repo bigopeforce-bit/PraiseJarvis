@@ -6,7 +6,7 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-val compressedAvatar = layout.projectDirectory.file("src/main/assets/models/praisejarvis_armor.glb.gz")
+val compressedAvatar = layout.projectDirectory.file("src/main/avatar/praisejarvis_armor.glb.gz")
 val generatedAvatarAssets = layout.buildDirectory.dir("generated/praisejarvis/assets")
 val preparePraiseJarvisAvatar by tasks.registering {
     inputs.file(compressedAvatar)
