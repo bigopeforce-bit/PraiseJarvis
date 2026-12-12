@@ -12,7 +12,7 @@ class PraiseAccessibilityService : AccessibilityService() {
     companion object {
         /** Queue one action only after the user confirms it in the app. */
         fun requestConfirmedAction(context: android.content.Context, kind: String, target: String, value: String = "") {
-            context.getSharedPreferences("praisejarvis_accessibility", MODE_PRIVATE).edit()
+            context.getSharedPreferences("praisejarvis_accessibility", android.content.Context.MODE_PRIVATE).edit()
                 .putString("pending_kind", kind).putString("pending_target", target)
                 .putString("pending_value", value).putLong("pending_created_at", System.currentTimeMillis())
                 .putBoolean("pending_action", true).apply()
@@ -107,7 +107,10 @@ class PraiseAccessibilityService : AccessibilityService() {
                 if (out.isNotEmpty()) out.append(" • ")
                 out.append(value.take(240))
             }
-            for (i in 0 until node.childCount) collectText(node.getChild(i), out, depth + 1)
+            for (i in 0 until node.childCount) {
+                val child = node.getChild(i) ?: continue
+                try { collectText(child, out, depth + 1) } finally { child.recycle() }
+            }
         }
     }
 
