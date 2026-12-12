@@ -114,6 +114,8 @@ private class AvatarRenderer : GLSurfaceView.Renderer {
             .order(java.nio.ByteOrder.nativeOrder()).asShortBuffer()
         indices.forEach { indexBuffer.put(it) }; indexBuffer.position(0)
         Matrix.setIdentityM(model, 0)
+        // Keep each armor plate at its anatomical position while rotating its local surface.
+        Matrix.translateM(model, 0, x, y, z)
         Matrix.rotateM(model, 0, angle, 0f, 1f, 0f)
         Matrix.multiplyMM(mvp, 0, view, 0, model, 0)
         Matrix.multiplyMM(mvp, 0, projection, 0, mvp, 0)
