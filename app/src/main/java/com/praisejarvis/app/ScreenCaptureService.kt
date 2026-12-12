@@ -18,7 +18,9 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
-import android.provider.Settings
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import java.io.File
 import java.io.FileOutputStream
 
@@ -66,6 +68,7 @@ class ScreenCaptureService : Service() {
             )
             reader?.setOnImageAvailableListener({ source ->
                 val image = source.acquireLatestImage() ?: return@setOnImageAvailableListener
+                var bitmap: Bitmap? = null
                 try {
                     val plane = image.planes[0]
                     val pixelStride = plane.pixelStride
@@ -73,21 +76,41 @@ class ScreenCaptureService : Service() {
                     val rowPadding = rowStride - pixelStride * width
                     val padded = Bitmap.createBitmap(width + rowPadding / pixelStride, height, Bitmap.Config.ARGB_8888)
                     padded.copyPixelsFromBuffer(plane.buffer)
-                    val bitmap = Bitmap.createBitmap(padded, 0, 0, width, height)
+                    bitmap = Bitmap.createBitmap(padded, 0, 0, width, height)
                     padded.recycle()
                     val file = File(filesDir, "latest_screen_capture.png")
-                    FileOutputStream(file).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
-                    bitmap.recycle()
+                    FileOutputStream(file).use { bitmap!!.compress(Bitmap.CompressFormat.PNG, 88, it) }
                     getSharedPreferences("praisejarvis_screen", MODE_PRIVATE).edit()
                         .putString("latest_screen_image", file.absolutePath)
                         .putLong("latest_screen_image_time", System.currentTimeMillis())
                         .apply()
+                    val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+                    recognizer.process(InputImage.fromBitmap(bitmap!!, 0))
+                        .addOnSuccessListener { result ->
+                            getSharedPreferences("praisejarvis_screen", MODE_PRIVATE).edit()
+                                .putString("latest_screen_text", result.text.take(12000))
+                                .putLong("latest_screen_time", System.currentTimeMillis())
+                                .putString("capture_status", if (result.text.isBlank()) "No readable text found in captured screen." else "Screen captured and text extracted on device.")
+                                .apply()
+                        }
+                        .addOnFailureListener {
+                            getSharedPreferences("praisejarvis_screen", MODE_PRIVATE).edit()
+                                .putString("capture_status", "Image saved locally, but on-device text extraction failed.")
+                                .apply()
+                        }
+                        .addOnCompleteListener {
+                            recognizer.close()
+                            bitmap?.recycle()
+                            image.close()
+                            handler.postDelayed({ releaseCapture(); stopSelf() }, 250)
+                        }
                 } catch (_: Exception) {
-                    getSharedPreferences("praisejarvis_screen", MODE_PRIVATE).edit()
-                        .putString("capture_error", "The screen image could not be saved on this device.").apply()
-                } finally {
+                    bitmap?.recycle()
                     image.close()
-                    handler.postDelayed({ releaseCapture(); stopSelf() }, 250)
+                    getSharedPreferences("praisejarvis_screen", MODE_PRIVATE).edit()
+                        .putString("capture_error", "The screen image could not be processed on this device.").apply()
+                    releaseCapture()
+                    stopSelf()
                 }
             }, handler)
         } catch (_: Exception) {
