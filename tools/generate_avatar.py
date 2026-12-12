@@ -1,4 +1,5 @@
 import bpy
+import addon_utils
 import math
 import os
 import sys
@@ -271,6 +272,7 @@ bpy.ops.object.join()
 bpy.context.object.name = "PraiseJarvis_Skinned_Armor_Mesh"
 
 # Export mesh + real armature skinning + named NLA animation clips.
+addon_utils.enable("io_scene_gltf2", default_set=True, persistent=True)
 bpy.ops.object.select_all(action="DESELECT")
 arm.select_set(True)
 bpy.context.object.select_set(True)
