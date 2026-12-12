@@ -563,7 +563,7 @@ fun PraiseJarvisScreen(
                         OutlinedButton(onClick = onCaptureScreen, modifier = Modifier.weight(1f)) { Text("CAPTURE + OCR", fontSize = 9.sp) }
                         Button(onClick = onAskAboutScreen, modifier = Modifier.weight(1f), enabled = screenReading) { Text("ASK ABOUT SCREEN", fontSize = 9.sp) }
                     }
-                    Text("Capture uses Android consent; OCR runs on-device. Screen text is sent to AI only when you tap Ask About Screen.", color = Color(0xFF91A8B9), fontSize = 10.sp)
+                    Text("Capture uses Android consent. OCR and coarse image labels run on-device; labels can be inaccurate. Screen text and labels are shared with AI only when you tap Ask About Screen.", color = Color(0xFF91A8B9), fontSize = 10.sp)
                     Text("To enable screen actions, open Android Accessibility settings and switch on PraiseJarvis. Commands: tap [button text] • type [text] into [field label] • scroll down/up. Every action asks you to confirm first; password fields are blocked.", color = Color(0xFF91A8B9), fontSize = 10.sp)
                 }
             }
