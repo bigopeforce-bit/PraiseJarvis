@@ -32,6 +32,12 @@ jobs:
           packages: platform-tools
       - name: Install Android build packages
         run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+      - name: Generate skinned JARVIS humanoid avatar
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender
+          blender --background --python tools/generate_avatar.py -- app/src/main/avatar/praisejarvis_armor.glb
+          gzip -n -f app/src/main/avatar/praisejarvis_armor.glb
       - name: Build debug APK
         run: gradle --no-daemon assembleDebug
       - name: Upload debug APK
