@@ -50,6 +50,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
     private val chatHistory = org.json.JSONArray()
     private val memoryPreferences by lazy { getSharedPreferences("praisejarvis_memory", MODE_PRIVATE) }
     private var currentLanguageTag: String = "en-GB"
+    private var offlineAssistant: OfflineAssistant? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -79,6 +80,15 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
             var feedback by remember { mutableStateOf("Good day. PraiseJarvis is ready. Anonymous community AI is available.") }
             var busy by remember { mutableStateOf(false) }
             var pendingAction by remember { mutableStateOf<PendingDeviceAction?>(null) }
+            var offlineStatus by remember { mutableStateOf("Offline AI not installed • optional 586 MB download") }
+            var offlineReady by remember { mutableStateOf(false) }
+            val offline = remember {
+                OfflineAssistant(filesDir) { message, available ->
+                    offlineStatus = message
+                    offlineReady = available
+                }
+            }
+            offlineAssistant = offline
             
             var languageTag by remember { mutableStateOf(preferences.getString("language_tag", "en-GB") ?: "en-GB") }
             currentLanguageTag = languageTag
@@ -87,6 +97,9 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                 command = command,
                 onCommandChange = { command = it },
                 pendingAction = pendingAction,
+                offlineStatus = offlineStatus,
+                offlineReady = offlineReady,
+                onDownloadOfflineModel = { offline.downloadAndLoad() },
                 onConfirmPendingAction = {
                     val action = pendingAction
                     if (action != null) {
@@ -249,6 +262,24 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
             speak(localResult)
             return
         }
+        val offline = offlineAssistant
+        if (offline?.isReady == true) {
+            val languageName = when (languageTag) {
+                "yo-NG" -> "Yoruba"
+                "ig-NG" -> "Igbo"
+                "ha-NG" -> "Hausa"
+                "en-NG" -> "Nigerian English"
+                "pcm-NG" -> "Nigerian Pidgin"
+                else -> "English"
+            }
+            onBusy(true)
+            onResult("OFFLINE AI • PRIVATE ON-DEVICE", "Thinking locally. Your message is not being sent to the internet…")
+            offline.send(message, languageName) { reply ->
+                onBusy(false)
+                onResult("OFFLINE AI • PRIVATE ON-DEVICE", reply)
+            }
+            return
+        }
         onBusy(true)
         onResult("CONNECTING TO FREE AI", "Connecting to volunteer-powered AI. Anonymous requests may wait in a queue…")
         networkExecutor.execute {
@@ -399,6 +430,9 @@ fun PraiseJarvisScreen(
     command: String,
     onCommandChange: (String) -> Unit,
     pendingAction: PendingDeviceAction?,
+    offlineStatus: String,
+    offlineReady: Boolean,
+    onDownloadOfflineModel: () -> Unit,
     onConfirmPendingAction: () -> Unit,
     onCancelPendingAction: () -> Unit,
     status: String,
@@ -489,6 +523,17 @@ fun PraiseJarvisScreen(
                     Text("Capture uses Android consent; OCR runs on-device. Screen text is sent to AI only when you tap Ask About Screen.", color = Color(0xFF91A8B9), fontSize = 10.sp)
                 }
             }
+            Surface(color = Color(0xFF102235), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp)) {
+                    Text("ON-DEVICE AI", color = Cyan, fontSize = 11.sp, letterSpacing = 1.sp)
+                    Text(offlineStatus, color = Color(0xFFB9C9D8), fontSize = 10.sp)
+                    Spacer(Modifier.height(6.dp))
+                    OutlinedButton(onClick = onDownloadOfflineModel, enabled = !offlineReady && !offlineStatus.startsWith("Downloading") && !offlineStatus.startsWith("Preparing") && !offlineStatus.startsWith("Model downloaded")) {
+                        Text(if (offlineReady) "OFFLINE AI READY" else "DOWNLOAD + ENABLE OFFLINE AI", fontSize = 10.sp)
+                    }
+                    Text("Optional one-time download over Wi-Fi or mobile data. The model is about 586 MB and stays in private app storage. The first load may take time and needs sufficient free RAM/storage.", color = Color(0xFF91A8B9), fontSize = 10.sp)
+                }
+            }
             Spacer(Modifier.height(16.dp))
             Text(status, color = Cyan, fontSize = 12.sp, letterSpacing = 3.sp)
             Spacer(Modifier.height(12.dp))
@@ -521,7 +566,7 @@ fun PraiseJarvisScreen(
                 }
             }
             Spacer(Modifier.height(14.dp))
-            Text("ANDROID 10+  •  BUILD 1.0.0", color = Color(0xFF7893A8), fontSize = 10.sp)
+            Text("ANDROID 10+  •  BUILD 1.2.0", color = Color(0xFF7893A8), fontSize = 10.sp)
         }
     }
 }
