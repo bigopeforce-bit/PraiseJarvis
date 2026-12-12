@@ -82,7 +82,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                     preferences.edit().putString("language_tag", selected).apply()
                     textToSpeech?.language = Locale.forLanguageTag(selected)
                 },
-                onClearMemory = {
+                onScreenSettings = { startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)) },\n                onScreenToggle = { enabled -> getSharedPreferences("praisejarvis_screen", MODE_PRIVATE).edit().putBoolean("screen_reading_enabled", enabled).apply() },\n                onClearMemory = {
                     synchronized(chatHistory) { while (chatHistory.length() > 0) chatHistory.remove(0) }
                     memoryPreferences.edit().remove("chat_history").apply()
                     feedback = "Conversation memory cleared from this device."
@@ -280,7 +280,7 @@ fun PraiseJarvisScreen(
     languageTag: String,
     onLanguageChange: (String) -> Unit,
     onToggleOverlay: () -> Unit,
-    onClearMemory: () -> Unit,
+    onClearMemory: () -> Unit,\n    onScreenSettings: () -> Unit,\n    onScreenToggle: (Boolean) -> Unit,
     onMicClick: () -> Unit,
     onSend: () -> Unit
 ) {
@@ -288,7 +288,7 @@ fun PraiseJarvisScreen(
         background = Night, surface = Color(0xFF101C2A), primary = Cyan,
         onBackground = Color(0xFFEAF7FF), onSurface = Color(0xFFEAF7FF)
     )) {
-        var languageMenu by remember { mutableStateOf(false) }
+        var languageMenu by remember { mutableStateOf(false) }\n        var screenReading by remember { mutableStateOf(false) }
         Column(
             modifier = Modifier.fillMaxSize()
                 .background(Brush.verticalGradient(listOf(Color(0xFF10243A), Night)))
