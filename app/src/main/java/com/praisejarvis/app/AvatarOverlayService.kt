@@ -13,15 +13,16 @@ import android.provider.Settings
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.WindowManager
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleService
-import androidx.lifecycle.ViewTreeLifecycleOwner
 
 class AvatarOverlayService : LifecycleService() {
     private var windowManager: WindowManager? = null
@@ -79,11 +80,12 @@ class AvatarOverlayService : LifecycleService() {
         ).apply { gravity = Gravity.TOP or Gravity.END; x = 18; y = 150 }
 
         val view = ComposeView(this).apply {
-            ViewTreeLifecycleOwner.set(this, this@AvatarOverlayService)
             setContent {
-                val state = remember { mutableStateOf("SYSTEM STANDBY") }
-                SideEffect { overlayState = state }
-                PraiseJarvisAvatarScene(state.value, Modifier)
+                CompositionLocalProvider(LocalLifecycleOwner provides this@AvatarOverlayService) {
+                    val state = remember { mutableStateOf("SYSTEM STANDBY") }
+                    SideEffect { overlayState = state }
+                    PraiseJarvisAvatarScene(state.value, Modifier)
+                }
             }
             setOnTouchListener { _, event ->
                 when (event.action) {
