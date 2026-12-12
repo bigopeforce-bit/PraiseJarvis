@@ -40,6 +40,13 @@ jobs:
           gzip -n -f app/src/main/avatar/praisejarvis_armor.glb
       - name: Build debug APK
         run: gradle --no-daemon assembleDebug
+      - name: Run Android emulator smoke tests
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          profile: pixel_2
+          script: gradle --no-daemon connectedDebugAndroidTest
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
