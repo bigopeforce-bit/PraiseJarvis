@@ -75,7 +75,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
             }
         }
         val permissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            if (granted) beginListening() else speechCallback?.invoke("Microphone permission was not granted.")
+            if (granted) beginListening() else { assistantStatusCallback?.invoke("SYSTEM STANDBY"); assistantFeedbackCallback?.invoke("Microphone permission was not granted. You can type a command or grant microphone access to use voice input.") }
         }
         val preferences = getSharedPreferences("praisejarvis", MODE_PRIVATE)
         try {
@@ -488,7 +488,8 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
 
     private fun beginListening() {
         if (!SpeechRecognizer.isRecognitionAvailable(this)) {
-            speechCallback?.invoke("Speech recognition is not available on this device.")
+            assistantStatusCallback?.invoke("SYSTEM STANDBY")
+            assistantFeedbackCallback?.invoke("Speech recognition is not available on this device. You can still type a command or install/enable an Android speech recognition service.")
             return
         }
         speechRecognizer?.destroy()
