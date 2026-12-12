@@ -2,7 +2,7 @@
 
 Standalone native Android AI assistant. Minimum Android 10 (API 29).
 
-## Current implementation (0.8.0 development line)
+## Current implementation (1.0.0 development line)
 
 - Kotlin + Jetpack Compose command-center interface.
 - Animated OpenGL ES robotic avatar with improved mesh geometry and armor detailing, in-app and draggable floating overlay (requires Android's display-over-other-apps permission).
@@ -29,10 +29,15 @@ Open this repository in Android Studio and build the app debug variant, or use t
 - Add an on-device/offline assistant fallback beyond basic UI behavior. The current AI conversation requires an internet connection.
 
 
-## 0.9.0 screen capture update
+## 1.0.0 screen capture and OCR update
 
 - Added a user-consented Android MediaProjection flow for a single screen-frame capture.
 - Capture runs in a foreground service with the system's screen-sharing consent dialog and visible notification.
 - The captured PNG is stored in PraiseJarvis app-private storage; it is not automatically uploaded or sent to the AI provider.
 - The existing Accessibility service remains a separate opt-in text snapshot feature. Visual image understanding and sending a captured frame to a vision model are not included yet.
 - This release does not yet include a production-grade rigged humanoid character, comprehensive phone automation, or a bundled offline language model.
+
+
+## 1.0.0 implementation note
+
+The screen-capture pipeline now performs on-device Latin-script OCR with ML Kit after the system consent prompt. The user explicitly initiates the capture and then separately requests that extracted text be sent to the community AI service. This is real screen-text extraction, not a claim of complete visual intelligence. The model and avatar/automation work remain separate outstanding milestones.
