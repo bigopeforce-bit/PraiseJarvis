@@ -171,14 +171,14 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         if (call != null) {
             val number = call.groupValues[1].trim()
             return PendingDeviceAction("Open phone dialler", "Android will open the dialler with " + number + ". PraiseJarvis will not place the call.",
-                Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(number))))
+                Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + number.filter { it.isDigit() || it == '+' })))
         }
         val sms = Regex("^(?:text|sms|send message to)\\s+([+0-9() .-]{5,}?)\\s+(?:saying|:)\\s*(.+)$", RegexOption.IGNORE_CASE).matchEntire(text)
         if (sms != null) {
             val number = sms.groupValues[1].trim()
             val body = sms.groupValues[2].trim()
             return PendingDeviceAction("Open message composer", "Android will open your SMS app with the recipient and message filled in. You must review and tap Send yourself.",
-                Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + Uri.encode(number))).putExtra("sms_body", body))
+                Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + number.filter { it.isDigit() || it == '+' })).putExtra("sms_body", body))
         }
         val alarm = Regex("^(?:set|create) alarm(?: for)?\\s+(\\d{1,2}):(\\d{2})$", RegexOption.IGNORE_CASE).matchEntire(text)
         if (alarm != null) {
