@@ -499,11 +499,33 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                 override fun onRmsChanged(rmsdB: Float) { if (rmsdB > 3f) runOnUiThread { assistantStatusCallback?.invoke("LISTENING • VOICE DETECTED") } }
                 override fun onBufferReceived(buffer: ByteArray?) {}
                 override fun onEndOfSpeech() {}
-                override fun onError(error: Int) { runOnUiThread { assistantStatusCallback?.invoke("SYSTEM STANDBY") }; speechPartialCallback = null; speechCallback?.invoke("I couldn't hear that clearly. Please try again.") }
+                override fun onError(error: Int) {
+                    val message = when (error) {
+                        SpeechRecognizer.ERROR_AUDIO -> "The microphone audio could not be read. Check microphone access and try again."
+                        SpeechRecognizer.ERROR_CLIENT -> "Voice input was interrupted. Please try again."
+                        SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Microphone permission is required for voice input."
+                        SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "The speech service could not reach its network service. Check your connection or try again later."
+                        SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "I couldn't hear a clear command. Please try speaking again."
+                        SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "The speech service is busy. Wait a moment and try again."
+                        SpeechRecognizer.ERROR_SERVER -> "The speech service encountered an error. Please try again."
+                        else -> "Voice recognition stopped (code " + error + "). You can retry or type your command."
+                    }
+                    runOnUiThread {
+                        speechPartialCallback = null
+                        assistantStatusCallback?.invoke("SYSTEM STANDBY")
+                        assistantFeedbackCallback?.invoke(message)
+                    }
+                }
                 override fun onResults(results: Bundle?) {
-                    val words = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                    speechPartialCallback = null
-                    speechCallback?.invoke(words?.firstOrNull() ?: "I didn't catch that.")
+                    val words = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.trim()
+                    runOnUiThread {
+                        speechPartialCallback = null
+                        if (!words.isNullOrBlank()) speechCallback?.invoke(words)
+                        else {
+                            assistantStatusCallback?.invoke("SYSTEM STANDBY")
+                            assistantFeedbackCallback?.invoke("I didn't catch a command. Please try again or type it.")
+                        }
+                    }
                 }
                 override fun onPartialResults(partialResults: Bundle?) {
                     val partial = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
