@@ -2,7 +2,7 @@
 
 Standalone native Android AI assistant. Minimum Android 10 (API 29).
 
-## Current implementation (1.1.1 development line)
+## Current implementation (1.2.0 development line)
 
 - Kotlin + Jetpack Compose command-center interface.
 - Animated OpenGL ES robotic avatar with improved mesh geometry and armor detailing, in-app and draggable floating overlay (requires Android's display-over-other-apps permission).
@@ -13,7 +13,7 @@ Standalone native Android AI assistant. Minimum Android 10 (API 29).
 - Up to 20 recent conversation messages are stored locally on the device. A Clear Memory control erases this chat history.
 - Optional screen-text awareness uses Android Accessibility only after the user enables it in Android settings and switches on Screen Text in the app. A short snapshot is stored locally. A fresh snapshot is required and it is sent to the AI only after the user taps Ask About Screen. Turning the switch off clears the snapshot.
 - Accessibility screen reading is read-only: it does not click, type, or execute actions in other apps. Local shortcuts can open common Android settings, camera, dialler, and installed apps by display name where Android package visibility permits.
-- No claim is made that a detailed cinematic humanoid avatar, unrestricted offline LLM, automatic phone control, or full screen-image understanding is implemented.
+- Optional on-device text AI integration uses LiteRT-LM 0.18.0 and the Apache-2.0 Qwen3-0.6B model. The app offers a user-triggered model download (about 614 MB), verifies the pinned SHA-256 checksum, stores the model in app-private storage, and initialises inference on a background executor. Once initialised, chat is routed locally and spoken through Android TTS; otherwise the existing anonymous AI Horde path remains available. This text model is not a vision model. Device RAM, storage, CPU performance and Android/OEM compatibility affect whether it can initialise and respond.
 
 ## Build
 
@@ -22,11 +22,11 @@ Open this repository in Android Studio and build the app debug variant, or use t
 ## Remaining development
 
 - Replace the procedural avatar with a detailed, rigged humanoid 3D asset and richer animation/expression states.
-- Add permission-led MediaProjection image capture for visual screen understanding; current screen awareness reads accessible text only.
+- Extend MediaProjection/OCR into fuller visual screen understanding; the offline Qwen text model does not accept images.
 - Scoped Android action intents: confirmed dialler prefill, SMS composer prefill, alarm editor and calendar event draft. These hand off to Android system apps; the user reviews and completes calls, messages, alarms and events. Local shortcuts also open apps and settings screens.
 - Improve voice activity feedback, interruption handling, and language fallback.
 - Add automated tests and physical-device compatibility testing across Android 10+.
-- Add an on-device/offline assistant fallback beyond basic UI behavior. The current AI conversation requires an internet connection.
+- Validate LiteRT-LM model download and inference on physical Android devices, including lower-memory Android 10+ phones. Until a device test is completed, offline runtime support is implemented in source but not certified across devices.
 
 
 ## 1.0.0 screen capture and OCR update
@@ -49,3 +49,11 @@ The command console and speech path recognise `call <number>`, `text <number> sa
 
 
 When Screen Text is switched off, PraiseJarvis now deletes its last captured PNG and clears the local OCR text and timestamps. Screen captures are not retained after the user disables the feature.
+
+
+## 1.2.0 offline AI development update
+
+- Adds LiteRT-LM Android runtime 0.18.0 and an optional download of the pinned Qwen3-0.6B dynamic INT8 model (614 MB; Apache-2.0).
+- The model download is user initiated, reports progress, checks the expected size and verifies SHA-256 before saving it in private app storage.
+- Engine and conversation are owned by a single background executor. When ready, text chat is routed locally and replies are spoken using Android text-to-speech. If the model is absent or cannot initialise, PraiseJarvis continues to use its anonymous community AI route.
+- This is a text-only offline model. It does not provide image understanding, and actual download/inference must still be verified on supported physical devices.
