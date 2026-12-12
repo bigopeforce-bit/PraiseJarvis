@@ -40,7 +40,13 @@ import java.nio.charset.StandardCharsets
 import java.util.Locale
 import java.util.concurrent.Executors
 
-data class PendingDeviceAction(val title: String, val details: String, val intent: Intent? = null, val accessibilityCommand: Triple<String, String, String>? = null)
+data class PendingDeviceAction(
+    val title: String,
+    val details: String,
+    val intent: Intent? = null,
+    val accessibilityCommand: Triple<String, String, String>? = null,
+    val remainingSteps: List<PendingDeviceAction> = emptyList()
+)
 
 class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
     private var speechRecognizer: SpeechRecognizer? = null
@@ -123,7 +129,9 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                             catch (_: Exception) { status = "ACTION UNAVAILABLE"; feedback = "Android could not open the requested system screen." }
                         }
                     }
-                    pendingAction = null
+                    pendingAction = action?.remainingSteps?.firstOrNull()?.let { next ->
+                        next.copy(remainingSteps = action.remainingSteps.drop(1))
+                    }
                 },
                 onCancelPendingAction = { pendingAction = null },
                 status = status,
@@ -229,6 +237,13 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
 
     private fun createPendingDeviceAction(message: String): PendingDeviceAction? {
         val text = message.trim()
+        val planParts = text.split(Regex("\\s+then\\s+", RegexOption.IGNORE_CASE)).map { it.trim() }.filter { it.isNotBlank() }
+        if (planParts.size > 1) {
+            val steps = planParts.map { createPendingDeviceAction(it) }
+            if (steps.any { it == null }) return null
+            val confirmedSteps = steps.filterNotNull()
+            return confirmedSteps.first().copy(remainingSteps = confirmedSteps.drop(1))
+        }
         val call = Regex("^(?:call|dial)\\s+([+0-9() .-]{5,})$", RegexOption.IGNORE_CASE).matchEntire(text)
         if (call != null) {
             val number = call.groupValues[1].trim()
