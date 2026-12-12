@@ -40,7 +40,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
     private var speakReady = false
     private var speechCallback: ((String) -> Unit)? = null
     private val networkExecutor = Executors.newSingleThreadExecutor()
-    private var previousResponseId: String? = null
+    private val chatHistory = org.json.JSONArray()
     private var currentLanguageTag: String = "en-GB"
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -52,19 +52,17 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         val preferences = getSharedPreferences("praisejarvis", MODE_PRIVATE)
         setContent {
             var command by remember { mutableStateOf("") }
-            var endpoint by remember { mutableStateOf(preferences.getString("backend_url", "") ?: "") }
+            
             var status by remember { mutableStateOf("SYSTEM STANDBY") }
-            var feedback by remember { mutableStateOf("Good day. PraiseJarvis is ready. Configure your secure AI server to begin.") }
+            var feedback by remember { mutableStateOf("Good day. PraiseJarvis is ready. Anonymous community AI is available.") }
             var busy by remember { mutableStateOf(false) }
-            var showSettings by remember { mutableStateOf(false) }
+            
             var languageTag by remember { mutableStateOf(preferences.getString("language_tag", "en-GB") ?: "en-GB") }
             currentLanguageTag = languageTag
 
             PraiseJarvisScreen(
                 command = command,
                 onCommandChange = { command = it },
-                endpoint = endpoint,
-                onEndpointChange = { endpoint = it },
                 status = status,
                 feedback = feedback,
                 busy = busy,
@@ -75,20 +73,10 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                     preferences.edit().putString("language_tag", selected).apply()
                     textToSpeech?.language = Locale.forLanguageTag(selected)
                 },
-                onSettings = { showSettings = true },
-                onSaveEndpoint = {
-                    val cleaned = endpoint.trim().trimEnd('/')
-                    endpoint = cleaned
-                    preferences.edit().putString("backend_url", cleaned).apply()
-                    previousResponseId = null
-                    showSettings = false
-                    status = if (cleaned.isBlank()) "AI NOT CONFIGURED" else "BACKEND URL SAVED"
-                    feedback = if (cleaned.isBlank()) "Add your HTTPS backend address in Settings to enable cloud intelligence." else "Server address saved. Send a message to test the connection."
-                },
                 onMicClick = {
                     speechCallback = { recognized ->
                         command = recognized
-                        sendToAssistant(recognized, endpoint, { busy = it }, { newStatus, reply ->
+                        sendToAssistant(recognized, languageTag, { busy = it }, { newStatus, reply ->
                             status = newStatus
                             feedback = reply
                             if (newStatus == "AI ONLINE") speak(reply)
@@ -101,7 +89,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                 onSend = {
                     if (command.isNotBlank() && !busy) {
                         val outgoing = command.trim()
-                        sendToAssistant(outgoing, endpoint, { busy = it }, { newStatus, reply ->
+                        sendToAssistant(outgoing, languageTag, { busy = it }, { newStatus, reply ->
                             status = newStatus
                             feedback = reply
                             if (newStatus == "AI ONLINE") speak(reply)
@@ -109,89 +97,102 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                     }
                 }
             )
-            if (showSettings) {
-                AlertDialog(
-                    onDismissRequest = { showSettings = false },
-                    title = { Text("AI SERVER SETTINGS") },
-                    text = {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("Enter your deployed HTTPS backend address. Do not paste an OpenAI API key here.")
-                            OutlinedTextField(
-                                value = endpoint,
-                                onValueChange = { endpoint = it },
-                                label = { Text("Backend URL") },
-                                placeholder = { Text("https://your-server.example.com") },
-                                singleLine = true
-                            )
-                        }
-                    },
-                    confirmButton = { TextButton(onClick = { 
-                        val valid = endpoint.isBlank() || (endpoint.startsWith("https://") && !endpoint.contains(" "))
-                        if (valid) {
-                            val cleaned = endpoint.trim().trimEnd('/')
-                            endpoint = cleaned
-                            preferences.edit().putString("backend_url", cleaned).apply()
-                            previousResponseId = null
-                            showSettings = false
-                            status = if (cleaned.isBlank()) "AI NOT CONFIGURED" else "BACKEND URL SAVED"
-                            feedback = "Server address saved. Send a message to test the connection."
-                        } else {
-                            status = "INVALID SERVER ADDRESS"
-                            feedback = "Use a valid HTTPS backend address."
-                        }
-                    }) { Text("SAVE") } },
-                    dismissButton = { TextButton(onClick = { showSettings = false }) { Text("CANCEL") } }
-                )
-            }
+
         }
     }
 
     private fun sendToAssistant(
         message: String,
-        endpoint: String,
+        languageTag: String,
         onBusy: (Boolean) -> Unit,
         onResult: (String, String) -> Unit
     ) {
-        if (endpoint.isBlank()) {
-            onResult("AI NOT CONFIGURED", "Your command was received, but cloud AI is not connected. Open Settings and add the HTTPS backend address after deployment.")
-            return
-        }
-        if (!endpoint.startsWith("https://")) {
-            onResult("SECURITY CHECK", "For your protection, PraiseJarvis only sends AI requests to an HTTPS backend.")
-            return
-        }
         onBusy(true)
-        onResult("CONNECTING TO AI", "Sending your request securely to the PraiseJarvis AI server…")
+        onResult("CONNECTING TO FREE AI", "Connecting to volunteer-powered AI. Anonymous requests may wait in a queue…")
         networkExecutor.execute {
             try {
-                val connection = (URL("$endpoint/chat").openConnection() as HttpURLConnection).apply {
+                val base = "https://oai.aihorde.net/v1"
+                val modelsConnection = (URL("$base/models").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = 12000
+                    readTimeout = 20000
+                    setRequestProperty("Accept", "application/json")
+                }
+                val modelsCode = modelsConnection.responseCode
+                val modelsBody = (if (modelsCode in 200..299) modelsConnection.inputStream else modelsConnection.errorStream)
+                    ?.bufferedReader()?.use { it.readText() }.orEmpty()
+                modelsConnection.disconnect()
+                if (modelsCode !in 200..299) throw IllegalStateException("Free AI model list unavailable (HTTP $modelsCode).")
+                val available = JSONObject(modelsBody).optJSONArray("data") ?: org.json.JSONArray()
+                val modelChoices = org.json.JSONArray()
+                for (i in 0 until minOf(available.length(), 30)) {
+                    val model = available.optJSONObject(i) ?: continue
+                    val workers = model.optJSONObject("x_horde")?.optInt("workers", 1) ?: 1
+                    val id = model.optString("id")
+                    if (id.isNotBlank() && workers > 0 && modelChoices.length() < 5) modelChoices.put(id)
+                }
+                if (modelChoices.length() == 0) throw IllegalStateException("No volunteer AI models are online right now. Please try again later.")
+
+                val messages = org.json.JSONArray()
+                val languageName = when (languageTag) {
+                    "yo-NG" -> "Yoruba"
+                    "ig-NG" -> "Igbo"
+                    "ha-NG" -> "Hausa"
+                    "en-NG" -> "Nigerian English"
+                    "pcm-NG" -> "Nigerian Pidgin"
+                    else -> "English"
+                }
+                messages.put(JSONObject().put("role", "system").put("content",
+                    "You are PraiseJarvis, a helpful, calm, respectful personal Android AI assistant. Reply in $languageName unless the user asks for another language. Be honest about limitations. Never claim to control the phone or perform actions you have not actually performed. Ask before consequential actions."))
+                synchronized(chatHistory) {
+                    val first = maxOf(0, chatHistory.length() - 10)
+                    for (i in first until chatHistory.length()) messages.put(chatHistory.getJSONObject(i))
+                }
+                messages.put(JSONObject().put("role", "user").put("content", message))
+
+                val payload = JSONObject()
+                    .put("models", modelChoices)
+                    .put("messages", messages)
+                    .put("max_tokens", 700)
+                    .put("temperature", 0.7)
+                val connection = (URL("$base/chat/completions").openConnection() as HttpURLConnection).apply {
                     requestMethod = "POST"
-                    connectTimeout = 15000
-                    readTimeout = 45000
+                    connectTimeout = 20000
+                    readTimeout = 120000
                     doOutput = true
                     setRequestProperty("Content-Type", "application/json; charset=utf-8")
                     setRequestProperty("Accept", "application/json")
+                    setRequestProperty("Authorization", "Bearer 0000000000")
+                    setRequestProperty("X-Title", "PraiseJarvis")
                 }
-                val payload = JSONObject().put("message", message)
-                previousResponseId?.let { payload.put("previousResponseId", it) }
                 connection.outputStream.use { it.write(payload.toString().toByteArray(StandardCharsets.UTF_8)) }
                 val code = connection.responseCode
-                val stream = if (code in 200..299) connection.inputStream else connection.errorStream
-                val body = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                val body = (if (code in 200..299) connection.inputStream else connection.errorStream)
+                    ?.bufferedReader()?.use { it.readText() }.orEmpty()
                 connection.disconnect()
-                if (code !in 200..299) throw IllegalStateException("AI server returned HTTP $code")
+                if (code !in 200..299) {
+                    val detail = try { JSONObject(body).optJSONObject("error")?.optString("message") } catch (_: Exception) { null }
+                    throw IllegalStateException(detail?.takeIf { it.isNotBlank() } ?: "Free AI service returned HTTP $code.")
+                }
                 val json = JSONObject(body)
-                val reply = json.optString("reply").ifBlank { "The AI server returned an empty response." }
-                val responseId = json.optString("responseId")
-                if (responseId.isNotBlank()) previousResponseId = responseId
+                val reply = json.optJSONArray("choices")?.optJSONObject(0)
+                    ?.optJSONObject("message")?.optString("content")
+                    ?.takeIf { it.isNotBlank() }
+                    ?: throw IllegalStateException("The AI service returned an empty reply.")
+                synchronized(chatHistory) {
+                    chatHistory.put(JSONObject().put("role", "user").put("content", message))
+                    chatHistory.put(JSONObject().put("role", "assistant").put("content", reply))
+                    while (chatHistory.length() > 20) chatHistory.remove(0)
+                }
                 runOnUiThread {
                     onBusy(false)
-                    onResult("AI ONLINE", reply)
+                    onResult("AI ONLINE • COMMUNITY QUEUE", reply)
                 }
             } catch (error: Exception) {
                 runOnUiThread {
                     onBusy(false)
-                    onResult("AI CONNECTION ERROR", error.message ?: "Could not reach the AI server. Check your connection and server URL.")
+                    onResult("AI TEMPORARILY UNAVAILABLE", (error.message ?: "The free community AI service is unavailable.") +
+                        " Your command has not been sent elsewhere. Please try again.")
                 }
             }
         }
@@ -254,15 +255,11 @@ private val Cyan = Color(0xFF55DDF5)
 fun PraiseJarvisScreen(
     command: String,
     onCommandChange: (String) -> Unit,
-    endpoint: String,
-    onEndpointChange: (String) -> Unit,
     status: String,
     feedback: String,
     busy: Boolean,
     languageTag: String,
     onLanguageChange: (String) -> Unit,
-    onSettings: () -> Unit,
-    onSaveEndpoint: () -> Unit,
     onMicClick: () -> Unit,
     onSend: () -> Unit
 ) {
@@ -298,7 +295,6 @@ fun PraiseJarvisScreen(
                         }
                     }
                 }
-                TextButton(onClick = onSettings) { Text("⚙ AI SETTINGS", color = Cyan) }
             }
             Spacer(Modifier.height(4.dp))
             Text("PRAISEJARVIS", color = Cyan, fontSize = 25.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
@@ -335,11 +331,11 @@ fun PraiseJarvisScreen(
                         Button(onClick = onSend, modifier = Modifier.weight(1f), enabled = !busy) { Text(if (busy) "WAIT…" else "SEND ➤") }
                     }
                     Spacer(Modifier.height(8.dp))
-                    Text("Secure HTTPS connection to your private AI backend. API credentials stay on the server.", color = Color(0xFFB9C9D8), fontSize = 11.sp)
+                    Text("Free anonymous community AI. Replies may queue or be unavailable when volunteer workers are busy.", color = Color(0xFFB9C9D8), fontSize = 11.sp)
                 }
             }
             Spacer(Modifier.height(14.dp))
-            Text("ANDROID 10+  •  BUILD 0.4.0", color = Color(0xFF7893A8), fontSize = 10.sp)
+            Text("ANDROID 10+  •  BUILD 0.5.0", color = Color(0xFF7893A8), fontSize = 10.sp)
         }
     }
 }
