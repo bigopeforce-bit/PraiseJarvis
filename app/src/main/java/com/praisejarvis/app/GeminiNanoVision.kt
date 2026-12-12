@@ -65,7 +65,7 @@ class GeminiNanoVision {
                     maxOutputTokens = 600
                 }
                 val response = model.generateContent(request)
-                val answer = response.text.trim().takeIf { it.isNotBlank() }
+                val answer = response.candidates.firstOrNull()?.text?.trim()?.takeIf { it.isNotBlank() }
                     ?: throw IllegalStateException("Gemini Nano returned an empty visual analysis.")
                 mainHandler.post { onResult(Result.success(answer)) }
             } catch (error: Exception) {
