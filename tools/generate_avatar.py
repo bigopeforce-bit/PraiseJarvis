@@ -223,12 +223,13 @@ def make_action(name, frame_keys):
                 pb.rotation_mode = "XYZ"
                 pb.rotation_euler = rotation
                 pb.keyframe_insert(data_path="rotation_euler", frame=frame, group=bone_name)
-    action.frame_range = (min(f for f,_ in frame_keys), max(f for f,_ in frame_keys))
+    first_frame = min(f for f,_ in frame_keys)
+    last_frame = max(f for f,_ in frame_keys)
     track = arm.animation_data.nla_tracks.new()
     track.name = name
-    strip = track.strips.new(name, int(action.frame_range[0]), action)
-    strip.action_frame_start = action.frame_range[0]
-    strip.action_frame_end = action.frame_range[1]
+    strip = track.strips.new(name, int(first_frame), action)
+    strip.action_frame_start = first_frame
+    strip.action_frame_end = last_frame
     arm.animation_data.action = None
 
 zero = (0.0,0.0,0.0)
@@ -254,8 +255,19 @@ make_action("JARVIS_Speaking_Animation", [
     (24, {"head":zero,"chest":(0.012,0,0)}),
 ])
 
+# Merge armour pieces into one skinned draw mesh while retaining material slots and bone weights.
+mesh_objects = [obj for obj in bpy.context.scene.objects if obj.type == "MESH"]
+bpy.ops.object.select_all(action="DESELECT")
+for obj in mesh_objects:
+    obj.select_set(True)
+bpy.context.view_layer.objects.active = mesh_objects[0]
+bpy.ops.object.join()
+bpy.context.object.name = "PraiseJarvis_Skinned_Armor_Mesh"
+
 # Export mesh + real armature skinning + named NLA animation clips.
-bpy.ops.object.select_all(action="SELECT")
+bpy.ops.object.select_all(action="DESELECT")
+arm.select_set(True)
+bpy.context.object.select_set(True)
 bpy.context.view_layer.objects.active = arm
 bpy.ops.export_scene.gltf(
     filepath=out_path,
