@@ -228,7 +228,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
             val target = tap.groupValues[1].trim()
             if (target.isNotBlank()) return PendingDeviceAction(
                 "Tap a visible control",
-                "After confirmation, PraiseJarvis will look for a visible control labelled '$target' and request one tap. It will not guess if no matching control is exposed.",
+                "After confirmation, switch to the target app within 30 seconds. PraiseJarvis will look for a visible clickable control labelled '$target' and request one tap. It will not guess if no matching control is exposed.",
                 accessibilityCommand = Triple("tap", target, "")
             )
         }
@@ -238,7 +238,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
             val target = type.groupValues[2].trim()
             if (value.isNotBlank() && target.isNotBlank()) return PendingDeviceAction(
                 "Enter text into a visible field",
-                "After confirmation, PraiseJarvis will find the field labelled '$target' and enter the supplied text. Password fields are blocked; review the destination before confirming.",
+                "After confirmation, switch to the target app within 30 seconds. PraiseJarvis will find the editable field labelled '$target' and enter the supplied text. Password fields are blocked; review the destination before confirming.",
                 accessibilityCommand = Triple("type", target, value)
             )
         }
@@ -247,7 +247,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
             val direction = if (kind == "scroll-down") "downward" else "upward"
             return PendingDeviceAction(
                 "Scroll the current screen",
-                "After confirmation, PraiseJarvis will request one " + direction + " scroll on the current accessible screen.",
+                "After confirmation, switch to the target app within 30 seconds. PraiseJarvis will request one " + direction + " scroll on that screen.",
                 accessibilityCommand = Triple(kind, "", "")
             )
         }
