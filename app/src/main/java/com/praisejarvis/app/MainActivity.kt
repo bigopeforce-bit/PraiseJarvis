@@ -39,7 +39,7 @@ import java.nio.charset.StandardCharsets
 import java.util.Locale
 import java.util.concurrent.Executors
 
-data class PendingDeviceAction(val title: String, val details: String, val intent: Intent)
+data class PendingDeviceAction(val title: String, val details: String, val intent: Intent? = null, val accessibilityCommand: Triple<String, String, String>? = null)
 
 class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
     private var speechRecognizer: SpeechRecognizer? = null
@@ -103,8 +103,15 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                 onConfirmPendingAction = {
                     val action = pendingAction
                     if (action != null) {
-                        try { startActivity(action.intent); status = "ACTION HANDED TO ANDROID"; feedback = action.details }
-                        catch (_: Exception) { status = "ACTION UNAVAILABLE"; feedback = "Android could not open the requested system screen." }
+                        if (action.accessibilityCommand != null) {
+                            val (kind, target, value) = action.accessibilityCommand
+                            PraiseAccessibilityService.requestConfirmedAction(this, kind, target, value)
+                            status = "ACCESSIBILITY ACTION QUEUED"
+                            feedback = action.details + " The action will run only if PraiseJarvis Accessibility is enabled and Android exposes the target control."
+                        } else if (action.intent != null) {
+                            try { startActivity(action.intent); status = "ACTION HANDED TO ANDROID"; feedback = action.details }
+                            catch (_: Exception) { status = "ACTION UNAVAILABLE"; feedback = "Android could not open the requested system screen." }
+                        }
                     }
                     pendingAction = null
                 },
@@ -215,6 +222,34 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
             val title = event.groupValues[1].trim()
             return PendingDeviceAction("Open calendar event editor", "Android Calendar will open a new event draft titled: " + title + ". Review its date, time and details before saving.",
                 Intent(Intent.ACTION_INSERT, CalendarContract.Events.CONTENT_URI).putExtra(CalendarContract.Events.TITLE, title))
+        }
+        val tap = Regex("^(?:tap|click|press)\\s+(.+)$", RegexOption.IGNORE_CASE).matchEntire(text)
+        if (tap != null) {
+            val target = tap.groupValues[1].trim()
+            if (target.isNotBlank()) return PendingDeviceAction(
+                "Tap a visible control",
+                "After confirmation, PraiseJarvis will look for a visible control labelled '$target' and request one tap. It will not guess if no matching control is exposed.",
+                accessibilityCommand = Triple("tap", target, "")
+            )
+        }
+        val type = Regex("^(?:type|enter|fill)\\s+(.+?)\\s+into\\s+(.+)$", RegexOption.IGNORE_CASE).matchEntire(text)
+        if (type != null) {
+            val value = type.groupValues[1].trim()
+            val target = type.groupValues[2].trim()
+            if (value.isNotBlank() && target.isNotBlank()) return PendingDeviceAction(
+                "Enter text into a visible field",
+                "After confirmation, PraiseJarvis will find the field labelled '$target' and enter the supplied text. Password fields are blocked; review the destination before confirming.",
+                accessibilityCommand = Triple("type", target, value)
+            )
+        }
+        if (text.equals("scroll down", true) || text.equals("scroll up", true)) {
+            val kind = if (text.equals("scroll down", true)) "scroll-down" else "scroll-up"
+            val direction = if (kind == "scroll-down") "downward" else "upward"
+            return PendingDeviceAction(
+                "Scroll the current screen",
+                "After confirmation, PraiseJarvis will request one " + direction + " scroll on the current accessible screen.",
+                accessibilityCommand = Triple(kind, "", "")
+            )
         }
         return null
     }
