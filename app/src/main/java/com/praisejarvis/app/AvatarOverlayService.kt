@@ -1,5 +1,7 @@
 package com.praisejarvis.app
 
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -7,6 +9,7 @@ import android.content.IntentFilter
 import android.graphics.PixelFormat
 import android.os.Build
 import android.os.IBinder
+import android.content.pm.ServiceInfo
 import android.provider.Settings
 import android.view.Gravity
 import android.view.MotionEvent
@@ -16,6 +19,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
+import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.ViewTreeLifecycleOwner
@@ -32,6 +36,30 @@ class AvatarOverlayService : LifecycleService() {
     private val stateReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             overlayState?.value = intent?.getStringExtra(EXTRA_STATE).orEmpty()
+        }
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        ensureForegroundNotification()
+        return super.onStartCommand(intent, flags, startId)
+    }
+
+    private fun ensureForegroundNotification() {
+        if (Build.VERSION.SDK_INT >= 26) {
+            val channel = NotificationChannel(CHANNEL, "Floating assistant avatar", NotificationManager.IMPORTANCE_LOW)
+            getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+        }
+        val notification = NotificationCompat.Builder(this, CHANNEL)
+            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setContentTitle("PraiseJarvis avatar is active")
+            .setContentText("Your floating assistant avatar is running. Tap it to open PraiseJarvis.")
+            .setOngoing(true)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .build()
+        if (Build.VERSION.SDK_INT >= 34) {
+            startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        } else {
+            startForeground(NOTIFICATION_ID, notification)
         }
     }
 
@@ -86,6 +114,7 @@ class AvatarOverlayService : LifecycleService() {
             view.disposeComposition()
         }
         overlayView = null
+        if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE) else stopForeground(true)
         super.onDestroy()
     }
 
@@ -94,5 +123,7 @@ class AvatarOverlayService : LifecycleService() {
     companion object {
         const val ACTION_STATE = "com.praisejarvis.app.AVATAR_STATE"
         const val EXTRA_STATE = "state"
+        private const val CHANNEL = "praisejarvis_floating_avatar"
+        private const val NOTIFICATION_ID = 73
     }
 }
