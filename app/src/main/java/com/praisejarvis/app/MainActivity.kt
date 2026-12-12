@@ -49,6 +49,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
     private var speechCallback: ((String) -> Unit)? = null
     private var speechPartialCallback: ((String) -> Unit)? = null
     private var assistantStatusCallback: ((String) -> Unit)? = null
+    private var assistantFeedbackCallback: ((String) -> Unit)? = null
     private val networkExecutor = Executors.newSingleThreadExecutor()
     private val chatHistory = org.json.JSONArray()
     private val memoryPreferences by lazy { getSharedPreferences("praisejarvis_memory", MODE_PRIVATE) }
@@ -81,6 +82,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
             
             var status by remember { mutableStateOf("SYSTEM STANDBY") }
             var feedback by remember { mutableStateOf("Good day. PraiseJarvis is ready. Anonymous community AI is available.") }
+            assistantFeedbackCallback = { message -> feedback = message }
             var busy by remember { mutableStateOf(false) }
             assistantStatusCallback = { next ->
                 status = next
@@ -208,6 +210,18 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                 }
             )
 
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        val actionPrefs = getSharedPreferences("praisejarvis_accessibility", MODE_PRIVATE)
+        if (actionPrefs.contains("last_action_result")) {
+            val result = actionPrefs.getString("last_action_result", "Accessibility action finished.").orEmpty()
+            val success = actionPrefs.getBoolean("last_action_success", false)
+            actionPrefs.edit().remove("last_action_result").remove("last_action_success").apply()
+            assistantFeedbackCallback?.invoke(result)
+            assistantStatusCallback?.invoke(if (success) "ACTION COMPLETED" else "ACTION NOT COMPLETED")
         }
     }
 
@@ -476,6 +490,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
             val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.forLanguageTag(currentLanguageTag))
+                putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             }
             recognizer.startListening(intent)
         }
