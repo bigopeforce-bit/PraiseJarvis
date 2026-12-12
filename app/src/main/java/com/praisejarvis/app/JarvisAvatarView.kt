@@ -42,7 +42,7 @@ private class AvatarRenderer : GLSurfaceView.Renderer {
     private val model = FloatArray(16)
     private val mvp = FloatArray(16)
     private var lastFrame = 0L
-    private var activityState = 0 // 0 idle, 1 listening, 2 thinking, 3 speaking
+    @Volatile private var activityState = 0 // 0 idle, 1 listening, 2 thinking, 3 speaking
     private var animationPhase = 0f
     fun setActivityState(state: String) {
         activityState = when {
@@ -87,6 +87,11 @@ private class AvatarRenderer : GLSurfaceView.Renderer {
         Matrix.rotateM(rotationMatrix, 0, angle, 0f, 1f, 0f)
         Matrix.multiplyMM(view, 0, baseView, 0, rotationMatrix, 0)
         val eyeBlue = when (activityState) { 1 -> 0.72f + pulse * 0.28f; 2 -> 0.45f + pulse * 0.5f; 3 -> 0.82f + pulse * 0.18f; else -> 0.72f + pulse * 0.16f }
+        // Procedural joint motion: shoulders, elbows, wrists and jaw respond to the live assistant state.
+        val gestureSpeed = if (activityState == 2) 1.8f else 1.0f
+        val armSwing = sin(animationPhase * gestureSpeed) * when (activityState) { 1 -> 0.14f; 2 -> 0.30f; 3 -> 0.22f; else -> 0.035f }
+        val elbowLift = if (activityState == 2) 0.12f + 0.08f * pulse else if (activityState == 1) 0.05f else 0.025f * pulse
+        val jawMotion = if (activityState == 3) 0.10f * (0.5f + 0.5f * sin(animationPhase * 8.5f)) else 0f
         drawSphere(0f,0.9f,0f,0.78f,0.92f,0.98f,0.22f,0.30f,0.37f)
         drawSphere(0f,0.9f,0.48f,0.72f,0.90f,0.96f,0.65f,0.72f,0.78f)
         drawSphere(-0.32f,0.9f,1.08f,0.24f,0.06f,0.88f,0.30f + eyeBlue * 0.65f,0.72f + eyeBlue * 0.25f,0.95f)
@@ -95,15 +100,17 @@ private class AvatarRenderer : GLSurfaceView.Renderer {
         drawSphere(0f,1.38f,0.68f,0.56f,0.12f,0.18f,0.78f,0.18f,0.12f)
         drawSphere(-0.48f,0.58f,0.56f,0.18f,0.34f,0.20f,0.72f,0.16f,0.11f)
         drawSphere(0.48f,0.58f,0.56f,0.18f,0.34f,0.20f,0.72f,0.16f,0.11f)
-        drawSphere(0f,0.48f,0.62f,0.38f,0.13f,0.16f,0.82f,0.66f,0.42f)
+        drawSphere(0f,0.48f - jawMotion,0.64f,0.38f,0.13f + jawMotion * 0.35f,0.16f,0.82f,0.66f,0.42f)
         drawSphere(0f,0.1f,0f,0.95f,0.55f,0.52f,0.55f,0.12f,0.10f)
         drawSphere(0f,0.1f,0.54f,0.23f,0.23f,0.08f,0.30f,0.85f,0.98f)
-        drawSphere(-0.9f,0.1f,0f,0.32f,0.78f,0.34f,0.39f,0.62f,0.72f)
-        drawSphere(0.9f,0.1f,0f,0.32f,0.78f,0.34f,0.39f,0.62f,0.72f)
-        drawSphere(-1.12f,-0.48f,0.02f,0.24f,0.34f,0.27f,0.72f,0.18f,0.12f)
-        drawSphere(1.12f,-0.48f,0.02f,0.24f,0.34f,0.27f,0.72f,0.18f,0.12f)
-        drawSphere(-0.48f,-1.15f,0f,0.38f,0.82f,0.38f,0.43f,0.58f,0.68f)
-        drawSphere(0.48f,-1.15f,0f,0.38f,0.82f,0.38f,0.43f,0.58f,0.68f)
+        drawSphere(-0.9f,0.1f + armSwing,0f,0.32f,0.78f,0.34f,0.39f,0.62f,0.72f)
+        drawSphere(0.9f,0.1f - armSwing,0f,0.32f,0.78f,0.34f,0.39f,0.62f,0.72f)
+        drawSphere(-1.12f,-0.48f + armSwing * 0.55f + elbowLift,0.02f,0.24f,0.34f,0.27f,0.72f,0.18f,0.12f)
+        drawSphere(1.12f,-0.48f - armSwing * 0.55f + elbowLift,0.02f,0.24f,0.34f,0.27f,0.72f,0.18f,0.12f)
+        drawSphere(-1.18f,-0.83f + armSwing * 0.7f + elbowLift,0.08f,0.22f,0.27f,0.25f,0.66f,0.72f,0.78f)
+        drawSphere(1.18f,-0.83f - armSwing * 0.7f + elbowLift,0.08f,0.22f,0.27f,0.25f,0.66f,0.72f,0.78f)
+        drawSphere(-0.48f,-1.15f + armSwing * 0.08f,0f,0.38f,0.82f,0.38f,0.43f,0.58f,0.68f)
+        drawSphere(0.48f,-1.15f - armSwing * 0.08f,0f,0.38f,0.82f,0.38f,0.43f,0.58f,0.68f)
     }
     private fun drawSphere(x:Float,y:Float,z:Float,sx:Float,sy:Float,sz:Float,r:Float,g:Float,b:Float) {
         // Build a correctly indexed triangle surface rather than joining latitude
