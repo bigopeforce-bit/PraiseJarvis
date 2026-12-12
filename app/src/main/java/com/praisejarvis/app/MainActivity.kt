@@ -1,6 +1,7 @@
 package com.praisejarvis.app
 
 import android.Manifest
+import android.app.ActivityManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
@@ -32,6 +33,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -583,6 +586,19 @@ private val Cyan = Color(0xFF55DDF5)
 
 @Composable
 private fun PraiseJarvisAvatarScene(status: String, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val supportsEs3 = remember {
+        val manager = context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as? ActivityManager
+        (manager?.deviceConfigurationInfo?.reqGlEsVersion ?: 0) >= 0x30000
+    }
+    if (!supportsEs3) {
+        AndroidView(
+            factory = { JarvisAvatarView(it) },
+            update = { it.setActivityState(status) },
+            modifier = modifier
+        )
+        return
+    }
     val animation = when {
         status.contains("LISTEN", ignoreCase = true) || status.contains("RECORD", ignoreCase = true) -> "JARVIS_Listening_Animation"
         status.contains("THINK", ignoreCase = true) || status.contains("PROCESS", ignoreCase = true) ||
