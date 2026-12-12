@@ -43,10 +43,20 @@ class OfflineAssistant(
 
     init {
         // A previously verified model remains installed across app launches.
-        if (modelFile.isFile && modelFile.length() in MIN_MODEL_BYTES..MAX_MODEL_BYTES) {
+        if (modelFile.isFile) {
             downloading = true
-            publish("Offline model found. Initialising on-device AI…", false)
-            engineExecutor.execute { if (!closed) initialiseEngine() }
+            publish("Checking installed offline model integrity…", false)
+            engineExecutor.execute {
+                if (closed) return@execute
+                if (hasValidModel(modelFile)) {
+                    publish("Offline model verified. Initialising on-device AI…", false)
+                    initialiseEngine()
+                } else {
+                    modelFile.delete()
+                    downloading = false
+                    publish("The installed offline model failed its integrity check. Download it again to use offline AI.", false)
+                }
+            }
         }
     }
 
@@ -54,7 +64,24 @@ class OfflineAssistant(
     val isDownloading: Boolean get() = downloading
 
     private fun publish(message: String, available: Boolean = ready) {
-        mainHandler.post { onStatus(message, available) }
+        if (closed) return
+        mainHandler.post { if (!closed) onStatus(message, available) }
+    }
+
+    private fun hasValidModel(file: File): Boolean {
+        if (!file.isFile || file.length() !in MIN_MODEL_BYTES..MAX_MODEL_BYTES) return false
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().buffered().use { input ->
+            val buffer = ByteArray(1024 * 1024)
+            while (true) {
+                if (closed) return false
+                val count = input.read(buffer)
+                if (count < 0) break
+                digest.update(buffer, 0, count)
+            }
+        }
+        val actualHash = digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }
+        return actualHash.equals(MODEL_SHA256, ignoreCase = true)
     }
 
     fun downloadAndLoad() {
@@ -64,7 +91,8 @@ class OfflineAssistant(
         downloadExecutor.execute {
             val partial = File(filesDir, "$MODEL_NAME.part")
             try {
-                if (!modelFile.exists() || modelFile.length() !in MIN_MODEL_BYTES..MAX_MODEL_BYTES) {
+                if (!hasValidModel(modelFile)) {
+                    if (modelFile.exists()) modelFile.delete()
                     partial.delete()
                     val connection = (URL(MODEL_URL).openConnection() as HttpURLConnection).apply {
                         connectTimeout = 20000
@@ -85,6 +113,9 @@ class OfflineAssistant(
                                 var total = 0L
                                 var lastUpdate = 0L
                                 while (true) {
+                                    if (closed || Thread.currentThread().isInterrupted) {
+                                        throw InterruptedException("Offline model download cancelled.")
+                                    }
                                     val count = input.read(buffer)
                                     if (count < 0) break
                                     output.write(buffer, 0, count)
@@ -103,22 +134,9 @@ class OfflineAssistant(
                     } finally {
                         connection.disconnect()
                     }
-                    if (partial.length() !in MIN_MODEL_BYTES..MAX_MODEL_BYTES) {
-                        throw IllegalStateException("Downloaded model size did not pass validation.")
-                    }
                     publish("Verifying offline model integrity…", false)
-                    val digest = MessageDigest.getInstance("SHA-256")
-                    partial.inputStream().buffered().use { input ->
-                        val buffer = ByteArray(1024 * 1024)
-                        while (true) {
-                            val count = input.read(buffer)
-                            if (count < 0) break
-                            digest.update(buffer, 0, count)
-                        }
-                    }
-                    val actualHash = digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }
-                    if (!actualHash.equals(MODEL_SHA256, ignoreCase = true)) {
-                        throw IllegalStateException("Model checksum mismatch. The download was rejected.")
+                    if (!hasValidModel(partial)) {
+                        throw IllegalStateException("Model size or SHA-256 checksum did not match. The download was rejected.")
                     }
                     if (modelFile.exists()) modelFile.delete()
                     if (!partial.renameTo(modelFile)) throw IllegalStateException("Could not save the model in app storage.")
@@ -129,7 +147,7 @@ class OfflineAssistant(
             } catch (error: Exception) {
                 partial.delete()
                 downloading = false
-                if (!closed) publish("Offline AI download failed: ${error.message ?: "unknown error"}. You can retry.", false)
+                if (!closed && error !is InterruptedException) publish("Offline AI download failed: ${error.message ?: "unknown error"}. You can retry.", false)
             }
         }
     }
