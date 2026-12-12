@@ -2,17 +2,17 @@
 
 Standalone native Android AI assistant. Minimum Android 10 (API 29).
 
-## Current implementation (1.3.1 development line)
+## Current implementation (1.4.0 development line)
 
 - Kotlin + Jetpack Compose command-center interface.
-- Animated OpenGL ES robotic avatar with improved mesh geometry and armor detailing, in-app and draggable floating overlay (requires Android's display-over-other-apps permission). The in-app avatar changes motion and eye glow for idle, processing and listening status; it remains a procedural model, not a rigged humanoid.
+- Animated OpenGL ES robotic avatar with improved mesh geometry and armor detailing, in-app and draggable floating overlay (requires Android's display-over-other-apps permission). The avatar now responds to idle, listening, processing and speaking states with eye illumination, body bob, arm/forearm gestures and a speech-reactive jaw. Sphere geometry is cached to reduce frame-time allocations. This remains a procedural articulated approximation, not an imported skeletal humanoid or phoneme-accurate lip-sync.
 - Android speech recognition and text-to-speech. Language availability and voice quality depend on the device's installed speech services.
 - Language selector: English (UK), Nigerian English, Yoruba, Igbo, Hausa and Nigerian Pidgin. Speech recognition for every language is not guaranteed by every Android provider.
 - Free anonymous AI chat through the community-run AI Horde OpenAI-compatible endpoint. No user account, API key, payment or separate backend deployment is required.
 - AI Horde anonymous requests have the lowest queue priority. Volunteer model availability and response times vary; requests can be delayed or unavailable. Do not send sensitive or confidential information to this public service.
 - Up to 20 recent conversation messages are stored locally on the device. A Clear Memory control erases this chat history.
 - Optional screen awareness combines Android Accessibility text snapshots, user-consented MediaProjection capture, on-device Latin OCR, and on-device ML Kit image labels (up to eight coarse categories). The captured PNG and analysis remain in app-private storage. Text and labels are sent to the AI only after the user taps Ask About Screen; disabling Screen Text clears the stored capture and analysis. Image labels are approximate categories, not full visual reasoning or a vision-language model.
-- Accessibility actions are limited to user-confirmed single steps: tap a visible labelled clickable control, fill a visible non-password field, or scroll once. The request expires after 30 seconds and targets another app; it requires the user to enable the PraiseJarvis Accessibility service. Many custom controls do not expose usable labels, so actions can fail safely. Local shortcuts can open common Android settings, camera, dialler, and installed apps by display name where Android package visibility permits.
+- Accessibility actions are limited to user-confirmed single steps: tap or long-press a visible labelled control, fill a visible non-password field, scroll once, or invoke Android Back, Home, Notifications, Quick Settings and Recents. Each request expires after 30 seconds and targets another app; it requires the user to enable the PraiseJarvis Accessibility service. The result is shown when the user returns to PraiseJarvis. Many custom controls do not expose usable labels, so actions can fail safely. Local shortcuts can open common Android settings, camera, dialler, and installed apps by display name where Android package visibility permits.
 - Optional on-device text AI integration uses LiteRT-LM 0.18.0 and the Apache-2.0 Qwen3-0.6B model. The app offers a user-triggered model download (about 614 MB), verifies the pinned SHA-256 checksum, stores the model in app-private storage, and initialises inference on a background executor. Once initialised, chat is routed locally and spoken through Android TTS; otherwise the existing anonymous AI Horde path remains available. This text model is not a vision model. Device RAM, storage, CPU performance and Android/OEM compatibility affect whether it can initialise and respond.
 
 ## Build
@@ -69,3 +69,13 @@ When Screen Text is switched off, PraiseJarvis now deletes its last captured PNG
 
 - Adds live idle, listening and processing animation states to the in-app avatar, including responsive body motion and eye illumination.
 - Connects the animation state to the assistant's live status. This is procedural feedback animation; it is not skeletal animation, speech-synchronised lip movement or a detailed humanoid model.
+
+
+## 1.4.0 interaction and avatar update
+
+- Adds partial speech-to-text display while Android speech recognition is listening, with live listening/processing/speaking status feedback.
+- The avatar responds to those states in the main screen and floating overlay. Speaking state animates the jaw procedurally; this is not phoneme-accurate lip-sync.
+- Adds procedural shoulder, elbow, wrist and jaw movement, and caches sphere geometry rather than rebuilding meshes every rendered frame.
+- Expands explicitly confirmed accessibility actions to include long-press, Android Back, Home, Notifications, Quick Settings and Recents in addition to tap, text entry and scrolling.
+- Displays the accessibility action result when the user returns to PraiseJarvis. Device/OEM accessibility-tree differences may prevent an action from succeeding.
+- These changes do not deliver an imported rigged humanoid, complete visual-language understanding, unrestricted autonomous multi-app workflows or verified device-wide support. Physical Android testing is still required.
