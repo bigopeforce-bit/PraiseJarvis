@@ -1,6 +1,12 @@
 package com.praisejarvis.app.feature.chat
 
 import android.app.Application
+import android.content.Intent
+import android.content.IntentFilter
+import android.net.Uri
+import android.os.BatteryManager
+import android.provider.AlarmClock
+import android.provider.Settings
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.praisejarvis.app.core.ai.AiMessage
@@ -11,12 +17,16 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 data class ChatMsg(val role: String, val text: String)
 
 class ChatViewModel(app: Application) : AndroidViewModel(app) {
-    private val prefs = AppPrefs(app.applicationContext)
-    private val memory = LocalMemoryStore(app.applicationContext)
+    private val appCtx = app.applicationContext
+    private val prefs = AppPrefs(appCtx)
+    private val memory = LocalMemoryStore(appCtx)
     private val backend = HttpAiBackend({ prefs.aiEndpoint }, { prefs.aiApiKey })
 
     private val _messages = MutableStateFlow<List<ChatMsg>>(emptyList())
@@ -25,8 +35,17 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     private val _busy = MutableStateFlow(false)
     val busy: StateFlow<Boolean> = _busy.asStateFlow()
 
-    private val _status = MutableStateFlow("Ready")
+    private val _status = MutableStateFlow("Ready (offline local commands available)")
     val status: StateFlow<String> = _status.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            val last = memory.get("last_reply")
+            if (!last.isNullOrBlank()) {
+                _messages.value = listOf(ChatMsg("assistant", "Memory restored: $last"))
+            }
+        }
+    }
 
     fun send(text: String) {
         val t = text.trim()
@@ -36,28 +55,77 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         _busy.value = true
         _status.value = "Thinking..."
         viewModelScope.launch {
-            val history = current.takeLast(12).map { AiMessage(it.role, it.text) }
-            val result = backend.send(history)
-            val reply = if (result.isSuccess) {
-                result.getOrNull()?.text ?: localFallback(t, "Empty response")
+            val local = tryLocalCommand(t)
+            val reply: String
+            if (local != null) {
+                reply = local
+                _status.value = "Local/offline action"
             } else {
-                localFallback(t, result.exceptionOrNull()?.message)
+                val history = current.takeLast(12).map { AiMessage(it.role, it.text) }
+                val result = backend.send(history)
+                reply = if (result.isSuccess) {
+                    result.getOrNull()?.text ?: localFallback(t, "Empty response")
+                } else {
+                    localFallback(t, result.exceptionOrNull()?.message)
+                }
+                _status.value = if (result.isSuccess) "Online AI" else "Local fallback"
             }
             _messages.value = _messages.value + ChatMsg("assistant", reply)
-            _status.value = if (result.isSuccess) "Online AI" else "Local fallback"
             memory.save("last_user", t)
             memory.save("last_reply", reply)
             _busy.value = false
         }
     }
 
+    private fun tryLocalCommand(input: String): String? {
+        val q = input.lowercase().trim()
+        return when {
+            q == "time" || q.contains("what time") || q.contains("current time") -> {
+                val now = SimpleDateFormat("EEE, dd MMM yyyy HH:mm:ss", Locale.getDefault()).format(Date())
+                "Current device time: $now"
+            }
+            q.contains("battery") -> {
+                val i = appCtx.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+                val level = i?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+                val scale = i?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
+                val pct = if (level >= 0 && scale > 0) level * 100 / scale else -1
+                "Battery: ${if (pct >= 0) "$pct%" else "unknown"}"
+            }
+            q.startsWith("open ") && q.contains("settings") -> {
+                runCatching { appCtx.startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    .fold(onSuccess = { "Opened Android Settings." }, onFailure = { "Could not open Settings: ${it.message}" })
+            }
+            q.startsWith("open url ") || q.startsWith("open http") -> {
+                val url = input.substringAfter("open url ").substringAfter("open ").trim()
+                runCatching { appCtx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    .fold(onSuccess = { "Opened URL: $url" }, onFailure = { "Could not open URL: ${it.message}" })
+            }
+            q.startsWith("set timer") -> {
+                val secs = Regex("(\\d+)").find(q)?.groupValues?.get(1)?.toIntOrNull() ?: 60
+                runCatching {
+                    appCtx.startActivity(Intent(AlarmClock.ACTION_SET_TIMER)
+                        .putExtra(AlarmClock.EXTRA_LENGTH, secs)
+                        .putExtra(AlarmClock.EXTRA_MESSAGE, "PraiseJarvis timer")
+                        .putExtra(AlarmClock.EXTRA_SKIP_UI, false)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                }.fold(onSuccess = { "Opened timer intent for $secs seconds." }, onFailure = { "Could not set timer: ${it.message}" })
+            }
+            q.startsWith("search ") -> {
+                val query = input.substringAfter("search ").trim()
+                val url = "https://www.google.com/search?q=" + Uri.encode(query)
+                runCatching { appCtx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    .fold(onSuccess = { "Opened web search for: $query" }, onFailure = { "Could not open search: ${it.message}" })
+            }
+            else -> null
+        }
+    }
+
     private fun localFallback(input: String, err: String?): String {
         val q = input.lowercase()
         return when {
-            q.contains("hello") || q.contains("hi") || q.contains("bawo") -> "Hello. I am PraiseJarvis. Configure an AI endpoint in Settings for full intelligent responses. (Local fallback active${err?.let { ": $it" } ?: ""})"
-            q.contains("time") -> "I can show device time from your phone system. For full assistant responses, set an AI endpoint in Settings."
-            q.contains("who are you") -> "I am PraiseJarvis, your Android assistant foundation."
-            else -> "I received: \"$input\". No AI backend is configured or reachable, so I'm using local fallback. Set an endpoint/key in Settings for real AI responses."
+            q.contains("hello") || q.contains("hi") || q.contains("bawo") -> "Hello. I am PraiseJarvis. I can handle local commands (time, battery, open settings, open url ..., set timer N, search ...). Configure an AI endpoint in Settings for full AI chat."
+            q.contains("who are you") -> "I am PraiseJarvis, your Android assistant."
+            else -> "I received: \"$input\". No AI backend is configured/reachable (${err ?: "no endpoint"}). Try local commands: time, battery, open settings, open url https://..., set timer 60, search ... "
         }
     }
 }
