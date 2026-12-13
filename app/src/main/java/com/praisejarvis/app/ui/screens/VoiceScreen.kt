@@ -1,27 +1,65 @@
 package com.praisejarvis.app.ui.screens
 
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.praisejarvis.app.feature.voice.VoiceViewModel
 import com.praisejarvis.app.ui.theme.ArcCyan
+import com.praisejarvis.app.ui.theme.ArcGold
 import com.praisejarvis.app.ui.theme.JarvisBlack
+import com.praisejarvis.app.ui.theme.JarvisPanel
+import com.praisejarvis.app.ui.theme.JarvisPanelBorder
 import com.praisejarvis.app.ui.theme.TextPrimary
 import com.praisejarvis.app.ui.theme.TextSecondary
 
 @Composable
-fun VoiceScreen() {
+fun VoiceScreen(vm: VoiceViewModel = viewModel()) {
+    val context = LocalContext.current
+    val listening by vm.listening.collectAsState()
+    val lastHeard by vm.lastHeard.collectAsState()
+    val error by vm.error.collectAsState()
+    var permissionGranted by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        )
+    }
+    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        permissionGranted = granted
+        if (granted) vm.startListening()
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -31,22 +69,65 @@ fun VoiceScreen() {
     ) {
         Text("VOICE", style = MaterialTheme.typography.labelMedium, color = ArcCyan)
         Spacer(Modifier.height(6.dp))
-        Text("Speech Architecture", style = MaterialTheme.typography.headlineMedium, color = TextPrimary)
+        Text("Voice Control", style = MaterialTheme.typography.headlineMedium, color = TextPrimary)
         Spacer(Modifier.height(8.dp))
         Text(
-            "Foundation phase: voice interfaces are defined, but live microphone capture and TTS playback are not enabled by fake controls.",
+            "Real microphone + TTS foundation. Permission is requested only when you tap Listen.",
             style = MaterialTheme.typography.bodyLarge,
             color = TextSecondary
         )
         Spacer(Modifier.height(18.dp))
-        InfoPanel(
-            title = "Planned modules",
-            body = "• Speech-to-text (wake word + command capture)\n• Text-to-speech response engine\n• Multilingual locale routing\n• Hands-free mode with explicit permission prompts"
-        )
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(JarvisPanel, RoundedCornerShape(18.dp))
+                .border(1.dp, JarvisPanelBorder, RoundedCornerShape(18.dp))
+                .padding(16.dp)
+        ) {
+            Text("Microphone", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+            Spacer(Modifier.height(6.dp))
+            Text(
+                if (permissionGranted) "Permission granted." else "Permission not granted yet.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = TextSecondary
+            )
+            Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Button(
+                    onClick = {
+                        if (permissionGranted) {
+                            if (listening) vm.stopListening() else vm.startListening()
+                        } else {
+                            permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = ArcCyan, contentColor = Color.Black)
+                ) {
+                    Text(if (listening) "Stop listening" else "Listen")
+                }
+                OutlinedButton(onClick = {
+                    val reply = if (lastHeard.isBlank()) "Hello, I am PraiseJarvis." else "I heard you say: $lastHeard"
+                    vm.speak(reply)
+                }) {
+                    Text("Speak reply", color = ArcGold)
+                }
+            }
+        }
+
         Spacer(Modifier.height(12.dp))
         InfoPanel(
-            title = "Permissions (declared)",
-            body = "RECORD_AUDIO is declared for the voice phase. Runtime permission will be requested only when the user enables voice."
+            title = "Last heard",
+            body = if (lastHeard.isBlank()) "Nothing yet. Tap Listen and speak." else lastHeard
+        )
+        if (!error.isNullOrBlank()) {
+            Spacer(Modifier.height(12.dp))
+            InfoPanel(title = "Status", body = error ?: "")
+        }
+        Spacer(Modifier.height(12.dp))
+        InfoPanel(
+            title = "Planned next (voice)",
+            body = "• Wake-word hands-free mode\n• Yoruba/English multilingual routing\n• Voice command routing to tasks/AI\n• Conversation memory (user-controlled)"
         )
     }
 }

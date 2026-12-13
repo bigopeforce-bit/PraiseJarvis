@@ -180,7 +180,7 @@ private fun AvatarCoreCard() {
                 ) {
                     Text("PRAISEJARVIS CORE", style = MaterialTheme.typography.labelMedium, color = ArcCyan)
                     Text(
-                        "Visual identity preserved. Real-time 3D runtime lands in the Avatar phase.",
+                        "Visual identity preserved. Animated core active; full 3D runtime lands next.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = TextPrimary
                     )
@@ -193,7 +193,7 @@ private fun AvatarCoreCard() {
 @Composable
 private fun StatusRow() {
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        StatusChip("VOICE", "Architecture ready", ArcCyan, Modifier.weight(1f))
+        StatusChip("VOICE", "Basic live", ArcCyan, Modifier.weight(1f))
         StatusChip("AI", "Not connected", StatusWarn, Modifier.weight(1f))
         StatusChip("PRIVACY", "Local-first", StatusOnline, Modifier.weight(1f))
     }
@@ -272,7 +272,8 @@ private fun FoundationStatusCard() {
         StatusLine("Compose dashboard", "Implemented", StatusOnline)
         StatusLine("Navigation", "Implemented", StatusOnline)
         StatusLine("GitHub Actions APK build", "Configured in repo", StatusOnline)
-        StatusLine("Voice / AI / 3D runtime", "Architecture stubs only (next phases)", StatusWarn)
+        StatusLine("Voice (STT/TTS)", "Basic live implementation", StatusOnline)
+        StatusLine("AI / 3D / tasks", "Architecture stubs (next phases)", StatusWarn)
     }
 }
 
