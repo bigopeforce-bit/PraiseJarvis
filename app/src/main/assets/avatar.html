@@ -1,0 +1,121 @@
+<!doctype html>
+<html><head>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0"/>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#050C18}#c{width:100%;height:100%;display:block}</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script src="three.min.js"></script>
+<script>
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({canvas, antialias:true, alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
+camera.position.set(0, 1.2, 4.2);
+camera.lookAt(0,1.0,0);
+
+const amb = new THREE.AmbientLight(0xffffff, 0.7); scene.add(amb);
+const key = new THREE.DirectionalLight(0xffffff, 0.9); key.position.set(2,4,3); scene.add(key);
+const rim = new THREE.DirectionalLight(0x66f0ff, 0.8); rim.position.set(-3,2,-2); scene.add(rim);
+
+let form = 'FEMALE_ANDROID';
+let state = 'IDLE';
+let energy = 0.2;
+let t = 0;
+let group = new THREE.Group(); scene.add(group);
+
+function mat(color, metal=0.3, rough=0.4){ return new THREE.MeshStandardMaterial({color, metalness:metal, roughness:rough}); }
+
+let parts = {};
+function clearGroup(){ while(group.children.length) group.remove(group.children[0]); parts={}; }
+
+function buildFemale(){
+  clearGroup();
+  const skin = mat(0xf0c8a0,0.1,0.5);
+  const hair = mat(0x6b3a1e,0.2,0.7);
+  const yellow = mat(0xf2c230,0.5,0.25);
+  const black = mat(0x1a1a1a,0.4,0.35);
+  const eyeW = mat(0xffffff,0.1,0.2);
+  const iris = mat(0x7a9a3a,0.2,0.3);
+  const lip = mat(0xcc4a5a,0.2,0.4);
+
+  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.55,0.45,1.1,24), yellow); torso.position.y=0.5; group.add(torso);
+  const chest = new THREE.Mesh(new THREE.BoxGeometry(0.75,0.55,0.5), black); chest.position.set(0,0.75,0.05); group.add(chest);
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.14,0.18,0.2,16), skin); neck.position.y=1.15; group.add(neck);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.42,32,32), skin); head.position.y=1.55; head.scale.set(0.85,1,0.85); group.add(head); parts.head=head;
+  const hairTop = new THREE.Mesh(new THREE.SphereGeometry(0.44,32,20,0,Math.PI*2,0,Math.PI/1.7), hair); hairTop.position.y=1.62; hairTop.scale.set(0.86,1,0.88); group.add(hairTop);
+  const hairBack = new THREE.Mesh(new THREE.CylinderGeometry(0.38,0.28,0.9,20), hair); hairBack.position.set(0,1.15,-0.18); group.add(hairBack);
+  const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.07,16,16), eyeW); eyeL.position.set(-0.14,1.6,0.33); group.add(eyeL);
+  const eyeR = eyeL.clone(); eyeR.position.x=0.14; group.add(eyeR);
+  const irisL = new THREE.Mesh(new THREE.SphereGeometry(0.035,16,16), iris); irisL.position.set(-0.14,1.6,0.39); group.add(irisL); parts.irisL=irisL;
+  const irisR = irisL.clone(); irisR.position.x=0.14; group.add(irisR); parts.irisR=irisR;
+  const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.16,0.03,0.05), lip); mouth.position.set(0,1.38,0.36); group.add(mouth); parts.mouth=mouth;
+  const shoulderL = new THREE.Mesh(new THREE.SphereGeometry(0.18,16,16), yellow); shoulderL.position.set(-0.62,0.95,0); group.add(shoulderL);
+  const shoulderR = shoulderL.clone(); shoulderR.position.x=0.62; group.add(shoulderR);
+  const armL = new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.08,0.8,12), black); armL.position.set(-0.72,0.5,0); armL.rotation.z=0.25; group.add(armL); parts.armL=armL;
+  const armR = armL.clone(); armR.position.set(0.72,0.5,0); armR.rotation.z=-0.25; group.add(armR); parts.armR=armR;
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.7,0.8,0.25,24), black); base.position.y=-0.1; group.add(base);
+}
+
+function buildRobot(){
+  clearGroup();
+  const white = mat(0xdde3e8,0.6,0.2);
+  const dark = mat(0x1b1f24,0.5,0.3);
+  const glow = new THREE.MeshStandardMaterial({color:0x66f0ff, emissive:0x33ccff, emissiveIntensity:1.2, metalness:0.3, roughness:0.2});
+  const torso = new THREE.Mesh(new THREE.BoxGeometry(1.0,1.0,0.6), white); torso.position.y=0.55; group.add(torso);
+  const chest = new THREE.Mesh(new THREE.BoxGeometry(0.55,0.6,0.2), dark); chest.position.set(0,0.6,0.25); group.add(chest);
+  const core = new THREE.Mesh(new THREE.SphereGeometry(0.08,16,16), glow.clone()); core.position.set(0,0.55,0.36); group.add(core); parts.core=core;
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.16,0.2,0.18,12), dark); neck.position.y=1.14; group.add(neck);
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.72,0.52,0.55), white); head.position.y=1.52; group.add(head); parts.head=head;
+  const visor = new THREE.Mesh(new THREE.BoxGeometry(0.58,0.18,0.1), dark); visor.position.set(0,1.52,0.25); group.add(visor);
+  const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.16,0.05,0.04), glow.clone()); eyeL.position.set(-0.14,1.52,0.31); group.add(eyeL); parts.eyeL=eyeL;
+  const eyeR = eyeL.clone(); eyeR.position.x=0.14; group.add(eyeR); parts.eyeR=eyeR;
+  const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.22,0.03,0.05), glow.clone()); mouth.position.set(0,1.35,0.28); group.add(mouth); parts.mouth=mouth;
+  const shoulderL = new THREE.Mesh(new THREE.BoxGeometry(0.28,0.22,0.34), white); shoulderL.position.set(-0.7,0.95,0); group.add(shoulderL);
+  const shoulderR = shoulderL.clone(); shoulderR.position.x=0.7; group.add(shoulderR);
+  const armL = new THREE.Mesh(new THREE.BoxGeometry(0.16,0.8,0.18), dark); armL.position.set(-0.78,0.45,0); group.add(armL); parts.armL=armL;
+  const armR = armL.clone(); armR.position.x=0.78; group.add(armR); parts.armR=armR;
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.7,0.85,0.25,6), dark); base.position.y=-0.1; group.add(base);
+}
+
+function build(){ if(form==='ROBOT') buildRobot(); else buildFemale(); }
+build();
+
+window.setForm = function(f){ form=f; build(); };
+window.setState = function(s){ state=s; };
+window.setEnergy = function(e){ energy=Math.max(0,Math.min(1,e)); };
+
+function resize(){
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  renderer.setSize(w,h,false);
+  camera.aspect = w/h; camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', resize);
+
+function animate(){
+  requestAnimationFrame(animate);
+  resize();
+  t += 0.016;
+  const bob = Math.sin(t*1.5)*0.03;
+  group.position.y = bob;
+  group.rotation.y = Math.sin(t*0.5)*0.18;
+  if(parts.head) parts.head.rotation.y = Math.sin(t*0.8)*0.08;
+  if(parts.mouth){
+    const speak = (state==='SPEAKING') ? (0.04 + energy*0.12*(0.6+0.4*Math.sin(t*10))) : 0.03;
+    parts.mouth.scale.y = speak/0.03;
+  }
+  if(parts.armL){ parts.armL.rotation.x = Math.sin(t*1.2)*0.05 + (state==='SPEAKING'?Math.sin(t*4)*0.1:0); }
+  if(parts.armR){ parts.armR.rotation.x = -Math.sin(t*1.2)*0.05 + (state==='SPEAKING'?-Math.sin(t*4)*0.1:0); }
+  if(parts.irisL){ parts.irisL.position.x = -0.14 + Math.sin(t*0.7)*0.015; parts.irisR.position.x = 0.14 + Math.sin(t*0.7)*0.015; }
+  if(parts.eyeL && parts.eyeR){
+    const em = (state==='LISTENING'||state==='SPEAKING') ? (1.2+0.8*Math.sin(t*3)) : 1.0;
+    parts.eyeL.material.emissiveIntensity = em; parts.eyeR.material.emissiveIntensity = em;
+  }
+  if(parts.core){ parts.core.material.emissiveIntensity = 1.0 + 0.8*Math.sin(t*2.5); parts.core.rotation.y += 0.02; }
+  if(state==='THINKING'){ group.rotation.y += 0.01; }
+  renderer.render(scene,camera);
+}
+animate();
+</script>
+</body></html>

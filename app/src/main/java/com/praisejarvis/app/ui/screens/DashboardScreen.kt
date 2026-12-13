@@ -53,9 +53,18 @@ import com.praisejarvis.app.ui.theme.StatusWarn
 import com.praisejarvis.app.ui.theme.TextMuted
 import com.praisejarvis.app.ui.theme.TextPrimary
 import com.praisejarvis.app.ui.theme.TextSecondary
+import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.praisejarvis.app.feature.chat.ChatViewModel
 
 @Composable
-fun DashboardScreen(onNavigate: (PraiseDestination) -> Unit) {
+fun DashboardScreen(onNavigate: (PraiseDestination) -> Unit, chatVm: ChatViewModel = viewModel()) {
     val scroll = rememberScrollState()
     Box(
         modifier = Modifier
@@ -85,7 +94,45 @@ fun DashboardScreen(onNavigate: (PraiseDestination) -> Unit) {
             SectionTitle("FOUNDATION STATUS")
             Spacer(Modifier.height(12.dp))
             FoundationStatusCard()
+            Spacer(Modifier.height(20.dp))
+            SectionTitle("JARVIS CONSOLE")
             Spacer(Modifier.height(12.dp))
+            ChatConsole(chatVm)
+            Spacer(Modifier.height(12.dp))
+        }
+    }
+}
+
+@Composable
+private fun ChatConsole(vm: ChatViewModel) {
+    val messages by vm.messages.collectAsState()
+    val busy by vm.busy.collectAsState()
+    val status by vm.status.collectAsState()
+    var input by remember { mutableStateOf("") }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(JarvisPanel)
+            .border(1.dp, JarvisPanelBorder, RoundedCornerShape(18.dp))
+            .padding(16.dp)
+    ) {
+        Text("Status: $status", style = MaterialTheme.typography.labelMedium, color = ArcCyan)
+        Spacer(Modifier.height(8.dp))
+        if (messages.isEmpty()) {
+            Text("Ask PraiseJarvis something. Configure AI endpoint in Settings for full online AI.", color = TextSecondary, style = MaterialTheme.typography.bodyMedium)
+        } else {
+            messages.takeLast(6).forEach { msg ->
+                val isUser = msg.role == "user"
+                Text(if (isUser) "You" else "PraiseJarvis", color = if (isUser) ArcGold else ArcCyan, style = MaterialTheme.typography.labelMedium)
+                Text(msg.text, color = TextPrimary, style = MaterialTheme.typography.bodyMedium)
+                Spacer(Modifier.height(8.dp))
+            }
+        }
+        OutlinedTextField(value = input, onValueChange = { input = it }, label = { Text("Talk to PraiseJarvis") }, modifier = Modifier.fillMaxWidth())
+        Spacer(Modifier.height(8.dp))
+        Button(onClick = { val t = input; input = ""; vm.send(t) }, enabled = !busy) {
+            Text(if (busy) "Thinking..." else "Send")
         }
     }
 }
