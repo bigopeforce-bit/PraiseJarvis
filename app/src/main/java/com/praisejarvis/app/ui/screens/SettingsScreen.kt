@@ -29,6 +29,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import android.content.Intent
+import android.provider.Settings as AndroidSettings
 import com.praisejarvis.app.core.memory.LocalMemoryStore
 import com.praisejarvis.app.core.settings.AppPrefs
 import com.praisejarvis.app.ui.theme.ArcCyan

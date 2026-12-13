@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">PraiseJarvis</string>
+    <string name="accessibility_service_description">PraiseJarvis accessibility service (optional). Used only for user-approved automation actions. You can disable it anytime.</string>
 </resources>
