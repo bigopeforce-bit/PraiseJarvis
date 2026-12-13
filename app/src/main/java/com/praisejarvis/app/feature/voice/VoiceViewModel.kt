@@ -2,8 +2,14 @@ package com.praisejarvis.app.feature.voice
 
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
 import com.praisejarvis.app.core.voice.AndroidVoiceEngine
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 
 class VoiceViewModel(app: Application) : AndroidViewModel(app) {
     private val engine = AndroidVoiceEngine(app.applicationContext)
@@ -12,14 +18,37 @@ class VoiceViewModel(app: Application) : AndroidViewModel(app) {
     val lastHeard: StateFlow<String> = engine.lastHeard
     val error: StateFlow<String?> = engine.error
 
-    init { engine.initTts() }
+    private val _continuous = MutableStateFlow(false)
+    val continuous: StateFlow<Boolean> = _continuous.asStateFlow()
+    private var restartJob: Job? = null
+
+    init {
+        engine.initTts()
+        viewModelScope.launch {
+            engine.listening.collect { isListening ->
+                if (!isListening && _continuous.value) {
+                    restartJob?.cancel()
+                    restartJob = viewModelScope.launch {
+                        delay(800)
+                        if (_continuous.value) engine.startListening()
+                    }
+                }
+            }
+        }
+    }
+
+    fun setContinuous(enabled: Boolean) {
+        _continuous.value = enabled
+        if (enabled) engine.startListening() else { restartJob?.cancel(); engine.stopListening() }
+    }
 
     fun startListening() = engine.startListening()
-    fun stopListening() = engine.stopListening()
+    fun stopListening() { _continuous.value = false; restartJob?.cancel(); engine.stopListening() }
     fun speak(text: String) = engine.speak(text)
     fun stopSpeaking() = engine.stop()
 
     override fun onCleared() {
+        restartJob?.cancel()
         engine.release()
         super.onCleared()
     }

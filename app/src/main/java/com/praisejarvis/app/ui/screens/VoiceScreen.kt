@@ -21,6 +21,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -50,6 +51,7 @@ fun VoiceScreen(vm: VoiceViewModel = viewModel()) {
     val listening by vm.listening.collectAsState()
     val lastHeard by vm.lastHeard.collectAsState()
     val error by vm.error.collectAsState()
+    val continuous by vm.continuous.collectAsState()
     var permissionGranted by remember {
         mutableStateOf(
             ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
@@ -112,6 +114,13 @@ fun VoiceScreen(vm: VoiceViewModel = viewModel()) {
                 }) {
                     Text("Speak reply", color = ArcGold)
                 }
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Text("Continuous hands-free listening (in app)", color = TextSecondary)
+                Switch(checked = continuous, onCheckedChange = { enabled ->
+                    if (permissionGranted) vm.setContinuous(enabled) else permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                })
             }
         }
 
