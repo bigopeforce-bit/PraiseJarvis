@@ -20,7 +20,10 @@ class VoiceViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _continuous = MutableStateFlow(false)
     val continuous: StateFlow<Boolean> = _continuous.asStateFlow()
+    private val _wakeStatus = MutableStateFlow("Wake word: \"Hey PraiseJarvis\" (while continuous)")
+    val wakeStatus: StateFlow<String> = _wakeStatus.asStateFlow()
     private var restartJob: Job? = null
+    private var lastWakeHandled = ""
 
     init {
         engine.initTts()
@@ -35,10 +38,23 @@ class VoiceViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
         }
+        viewModelScope.launch {
+            engine.lastHeard.collect { text ->
+                if (!_continuous.value) return@collect
+                val t = text.trim().lowercase()
+                if (t.isBlank() || t == lastWakeHandled) return@collect
+                if (t.contains("hey praise jarvis") || t.contains("praise jarvis") || t.contains("hey jarvis")) {
+                    lastWakeHandled = t
+                    _wakeStatus.value = "Wake word detected: $text"
+                    engine.speak("Yes? I'm listening.")
+                }
+            }
+        }
     }
 
     fun setContinuous(enabled: Boolean) {
         _continuous.value = enabled
+        _wakeStatus.value = if (enabled) "Continuous listening active. Say \"Hey PraiseJarvis\"." else "Wake word: \"Hey PraiseJarvis\" (while continuous)"
         if (enabled) engine.startListening() else { restartJob?.cancel(); engine.stopListening() }
     }
 

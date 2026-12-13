@@ -39,7 +39,11 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.BatteryManager
 import com.praisejarvis.app.R
 import com.praisejarvis.app.ui.navigation.PraiseDestination
 import com.praisejarvis.app.ui.theme.ArcCyan
@@ -239,10 +243,17 @@ private fun AvatarCoreCard() {
 
 @Composable
 private fun StatusRow() {
+    val context = LocalContext.current
+    val battery = remember {
+        val i = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        val level = i?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+        val scale = i?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
+        if (level >= 0 && scale > 0) (level * 100 / scale) else -1
+    }
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         StatusChip("VOICE", "Basic live", ArcCyan, Modifier.weight(1f))
-        StatusChip("AI", "Not connected", StatusWarn, Modifier.weight(1f))
-        StatusChip("PRIVACY", "Local-first", StatusOnline, Modifier.weight(1f))
+        StatusChip("AI", "Configurable", StatusWarn, Modifier.weight(1f))
+        StatusChip("BATTERY", if (battery >= 0) "$battery%" else "Unknown", StatusOnline, Modifier.weight(1f))
     }
 }
 

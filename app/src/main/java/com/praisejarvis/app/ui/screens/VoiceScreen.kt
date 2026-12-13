@@ -52,6 +52,7 @@ fun VoiceScreen(vm: VoiceViewModel = viewModel()) {
     val lastHeard by vm.lastHeard.collectAsState()
     val error by vm.error.collectAsState()
     val continuous by vm.continuous.collectAsState()
+    val wakeStatus by vm.wakeStatus.collectAsState()
     var permissionGranted by remember {
         mutableStateOf(
             ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
@@ -134,9 +135,11 @@ fun VoiceScreen(vm: VoiceViewModel = viewModel()) {
             InfoPanel(title = "Status", body = error ?: "")
         }
         Spacer(Modifier.height(12.dp))
+        InfoPanel(title = "Wake / status", body = wakeStatus)
+        Spacer(Modifier.height(12.dp))
         InfoPanel(
             title = "Planned next (voice)",
-            body = "• Wake-word hands-free mode\n• Yoruba/English multilingual routing\n• Voice command routing to tasks/AI\n• Conversation memory (user-controlled)"
+            body = "• Background wake service (permission-gated)\n• Yoruba/English multilingual routing\n• Voice command routing to tasks/AI\n• Real-time waveform/voice activity"
         )
     }
 }
