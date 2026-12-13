@@ -123,6 +123,16 @@ fun VoiceScreen(vm: VoiceViewModel = viewModel()) {
                     if (permissionGranted) vm.setContinuous(enabled) else permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
                 })
             }
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Button(onClick = {
+                    val i = android.content.Intent(context, com.praisejarvis.app.core.voice.VoiceForegroundService::class.java)
+                    androidx.core.content.ContextCompat.startForegroundService(context, i)
+                }) { Text("Start voice service") }
+                OutlinedButton(onClick = {
+                    context.stopService(android.content.Intent(context, com.praisejarvis.app.core.voice.VoiceForegroundService::class.java))
+                }) { Text("Stop service", color = ArcGold) }
+            }
         }
 
         Spacer(Modifier.height(12.dp))
