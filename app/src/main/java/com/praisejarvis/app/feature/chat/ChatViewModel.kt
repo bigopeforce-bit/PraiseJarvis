@@ -38,8 +38,10 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val history = current.takeLast(12).map { AiMessage(it.role, it.text) }
             val result = backend.send(history)
-            val reply = result.getOrElse { e ->
-                localFallback(t, e.message)
+            val reply = if (result.isSuccess) {
+                result.getOrNull()?.text ?: localFallback(t, "Empty response")
+            } else {
+                localFallback(t, result.exceptionOrNull()?.message)
             }
             _messages.value = _messages.value + ChatMsg("assistant", reply)
             _status.value = if (result.isSuccess) "Online AI" else "Local fallback"
