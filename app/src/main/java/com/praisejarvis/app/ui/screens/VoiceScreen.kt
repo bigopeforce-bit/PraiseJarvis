@@ -24,6 +24,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,13 +47,24 @@ import com.praisejarvis.app.ui.theme.TextPrimary
 import com.praisejarvis.app.ui.theme.TextSecondary
 
 @Composable
-fun VoiceScreen(vm: VoiceViewModel = viewModel()) {
+fun VoiceScreen(vm: VoiceViewModel = viewModel(), chatVm: com.praisejarvis.app.feature.chat.ChatViewModel = viewModel()) {
     val context = LocalContext.current
     val listening by vm.listening.collectAsState()
     val lastHeard by vm.lastHeard.collectAsState()
     val error by vm.error.collectAsState()
     val continuous by vm.continuous.collectAsState()
     val wakeStatus by vm.wakeStatus.collectAsState()
+    var lastSent by remember { mutableStateOf("") }
+    LaunchedEffect(lastHeard, continuous) {
+        val t = lastHeard.trim()
+        if (continuous && t.isNotBlank() && t != lastSent) {
+            val lower = t.lowercase()
+            if (!(lower.contains("hey praise jarvis") || lower == "praise jarvis" || lower == "hey jarvis")) {
+                lastSent = t
+                chatVm.send(t)
+            }
+        }
+    }
     var permissionGranted by remember {
         mutableStateOf(
             ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
@@ -113,7 +125,7 @@ fun VoiceScreen(vm: VoiceViewModel = viewModel()) {
                     val reply = if (lastHeard.isBlank()) "Hello, I am PraiseJarvis." else "I heard you say: $lastHeard"
                     vm.speak(reply)
                 }) {
-                    Text("Speak reply", color = ArcGold)
+                    Text("Speak heard", color = ArcGold)
                 }
             }
             Spacer(Modifier.height(10.dp))
