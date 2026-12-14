@@ -124,6 +124,23 @@ fun TasksScreen() {
             }
         }
         Spacer(Modifier.height(12.dp))
+        Column(modifier = Modifier.fillMaxWidth().background(JarvisPanel, RoundedCornerShape(18.dp)).border(1.dp, JarvisPanelBorder, RoundedCornerShape(18.dp)).padding(16.dp)) {
+            Text("Accessibility actions (requires service enabled)", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = {
+                    val svc = com.praisejarvis.app.core.automation.PraiseAccessibilityService.instance
+                    status = if (svc == null) "Accessibility service not enabled." else if (svc.doBack()) "Back action sent." else "Back action failed."
+                }) { Text("Back") }
+                Button(onClick = {
+                    val svc = com.praisejarvis.app.core.automation.PraiseAccessibilityService.instance
+                    status = if (svc == null) "Accessibility service not enabled." else if (svc.doHome()) "Home action sent." else "Home action failed."
+                }) { Text("Home") }
+            }
+            Spacer(Modifier.height(8.dp))
+            Text("Last seen package: ${com.praisejarvis.app.core.automation.PraiseAccessibilityService.lastPackage.ifBlank { "(none yet)" }}", color = TextSecondary, style = MaterialTheme.typography.bodyMedium)
+        }
+        Spacer(Modifier.height(12.dp))
         InfoPanel(title = "Status", body = status)
     }
 }
