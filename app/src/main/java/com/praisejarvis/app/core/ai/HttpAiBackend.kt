@@ -16,6 +16,10 @@ class HttpAiBackend(
     private val apiKeyProvider: () -> String
 ) : AiBackend {
     override suspend fun send(messages: List<AiMessage>): Result<AiResponse> = withContext(Dispatchers.IO) {
+        sendWithImage(messages, null)
+    }
+
+    suspend fun sendWithImage(messages: List<AiMessage>, imageDataUrl: String?): Result<AiResponse> = withContext(Dispatchers.IO) {
         val endpoint = endpointProvider().trim()
         if (endpoint.isBlank()) return@withContext Result.failure(IllegalStateException("AI endpoint not configured. Set it in Settings."))
         try {
@@ -31,10 +35,20 @@ class HttpAiBackend(
             }
             val payload = JSONObject().apply {
                 put("messages", JSONArray().apply {
-                    messages.forEach { m ->
+                    messages.forEachIndexed { idx, m ->
                         put(JSONObject().apply {
                             put("role", m.role)
-                            put("content", m.content)
+                            if (imageDataUrl != null && idx == messages.lastIndex && m.role == "user") {
+                                val arr = JSONArray()
+                                arr.put(JSONObject().apply { put("type", "text"); put("text", m.content) })
+                                arr.put(JSONObject().apply {
+                                    put("type", "image_url")
+                                    put("image_url", JSONObject().apply { put("url", imageDataUrl) })
+                                })
+                                put("content", arr)
+                            } else {
+                                put("content", m.content)
+                            }
                         })
                     }
                 })
