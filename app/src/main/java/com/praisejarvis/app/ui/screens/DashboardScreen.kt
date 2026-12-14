@@ -66,6 +66,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.praisejarvis.app.feature.chat.ChatViewModel
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 
 @Composable
 fun DashboardScreen(onNavigate: (PraiseDestination) -> Unit, chatVm: ChatViewModel = viewModel()) {
@@ -135,8 +137,20 @@ private fun ChatConsole(vm: ChatViewModel) {
         }
         OutlinedTextField(value = input, onValueChange = { input = it }, label = { Text("Talk to PraiseJarvis") }, modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(8.dp))
-        Button(onClick = { val t = input; input = ""; vm.send(t) }, enabled = !busy) {
-            Text(if (busy) "Thinking..." else "Send")
+        val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+            if (uri != null) {
+                val prompt = input.ifBlank { "Describe this image and what you see." }
+                input = ""
+                vm.sendWithImageUri(prompt, uri)
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = { val t = input; input = ""; vm.send(t) }, enabled = !busy) {
+                Text(if (busy) "Thinking..." else "Send")
+            }
+            Button(onClick = { imagePicker.launch("image/*") }, enabled = !busy) {
+                Text("Image+Ask")
+            }
         }
     }
 }
