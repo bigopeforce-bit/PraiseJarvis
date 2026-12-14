@@ -26,7 +26,9 @@ class VoiceViewModel(app: Application) : AndroidViewModel(app) {
     private var lastWakeHandled = ""
 
     init {
-        engine.initTts()
+        val lang = com.praisejarvis.app.core.settings.AppPrefs(app.applicationContext).language
+        val locale = if (lang.isNotBlank()) java.util.Locale.forLanguageTag(lang) else java.util.Locale.getDefault()
+        engine.initTts(locale)
         viewModelScope.launch {
             engine.listening.collect { isListening ->
                 if (!isListening && _continuous.value) {

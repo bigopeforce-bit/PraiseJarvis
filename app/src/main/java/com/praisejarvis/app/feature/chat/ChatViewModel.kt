@@ -80,6 +80,10 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     private fun tryLocalCommand(input: String): String? {
         val q = input.lowercase().trim()
         return when {
+            q == "date" || q.contains("what date") || q.contains("today") -> {
+                val now = SimpleDateFormat("EEE, dd MMM yyyy", Locale.getDefault()).format(Date())
+                "Today: $now"
+            }
             q == "time" || q.contains("what time") || q.contains("current time") -> {
                 val now = SimpleDateFormat("EEE, dd MMM yyyy HH:mm:ss", Locale.getDefault()).format(Date())
                 "Current device time: $now"
