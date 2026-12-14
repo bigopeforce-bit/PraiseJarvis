@@ -20,4 +20,12 @@ class AppPrefs(context: Context) {
     var floatingAvatarEnabled: Boolean
         get() = prefs.getBoolean("floating_avatar_enabled", false)
         set(value) = prefs.edit().putBoolean("floating_avatar_enabled", value).apply()
+
+    var avatarModelUri: String
+        get() = prefs.getString("avatar_model_uri", "") ?: ""
+        set(value) = prefs.edit().putString("avatar_model_uri", value).apply()
+
+    var localModelUri: String
+        get() = prefs.getString("local_model_uri", "") ?: ""
+        set(value) = prefs.edit().putString("local_model_uri", value).apply()
 }
