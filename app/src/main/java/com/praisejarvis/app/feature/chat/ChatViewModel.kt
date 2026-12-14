@@ -7,16 +7,20 @@ import android.net.Uri
 import android.os.BatteryManager
 import android.provider.AlarmClock
 import android.provider.Settings
+import android.util.Base64
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.praisejarvis.app.core.ai.AiMessage
 import com.praisejarvis.app.core.ai.HttpAiBackend
 import com.praisejarvis.app.core.memory.LocalMemoryStore
 import com.praisejarvis.app.core.settings.AppPrefs
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.InputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -52,26 +56,55 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         if (t.isBlank() || _busy.value) return
         val current = _messages.value + ChatMsg("user", t)
         _messages.value = current
+        runSend(current, t, null)
+    }
+
+    fun sendWithImageUri(prompt: String, imageUri: Uri) {
+        if (_busy.value) return
+        val t = prompt.trim().ifBlank { "Describe this image." }
+        val current = _messages.value + ChatMsg("user", "[Image] $t")
+        _messages.value = current
+        _busy.value = true
+        _status.value = "Reading image..."
+        viewModelScope.launch {
+            val dataUrl = withContext(Dispatchers.IO) {
+                try {
+                    val bytes = appCtx.contentResolver.openInputStream(imageUri)?.use { it.readBytes() } ?: return@withContext null
+                    val b64 = Base64.encodeToString(bytes, Base64.NO_WRAP)
+                    "data:image/jpeg;base64,$b64"
+                } catch (_: Exception) { null }
+            }
+            if (dataUrl == null) {
+                _messages.value = _messages.value + ChatMsg("assistant", "Could not read the image.")
+                _busy.value = false
+                _status.value = "Ready"
+                return@launch
+            }
+            runSend(current, t, dataUrl)
+        }
+    }
+
+    private fun runSend(current: List<ChatMsg>, userText: String, imageDataUrl: String?) {
         _busy.value = true
         _status.value = "Thinking..."
         viewModelScope.launch {
-            val local = tryLocalCommand(t)
+            val local = if (imageDataUrl == null) tryLocalCommand(userText) else null
             val reply: String
             if (local != null) {
                 reply = local
                 _status.value = "Local/offline action"
             } else {
                 val history = current.takeLast(12).map { AiMessage(it.role, it.text) }
-                val result = backend.send(history)
+                val result = backend.sendWithImage(history, imageDataUrl)
                 reply = if (result.isSuccess) {
-                    result.getOrNull()?.text ?: localFallback(t, "Empty response")
+                    result.getOrNull()?.text ?: localFallback(userText, "Empty response")
                 } else {
-                    localFallback(t, result.exceptionOrNull()?.message)
+                    localFallback(userText, result.exceptionOrNull()?.message)
                 }
                 _status.value = if (result.isSuccess) "Online AI" else "Local fallback"
             }
             _messages.value = _messages.value + ChatMsg("assistant", reply)
-            memory.save("last_user", t)
+            memory.save("last_user", userText)
             memory.save("last_reply", reply)
             _busy.value = false
         }
@@ -145,9 +178,9 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     private fun localFallback(input: String, err: String?): String {
         val q = input.lowercase()
         return when {
-            q.contains("hello") || q.contains("hi") || q.contains("bawo") -> "Hello. I am PraiseJarvis. I can handle local commands (time, battery, open settings, open url ..., set timer N, search ...). Configure an AI endpoint in Settings for full AI chat."
+            q.contains("hello") || q.contains("hi") || q.contains("bawo") -> "Hello. I am PraiseJarvis. I can handle local commands (time, date, battery, open settings, open url ..., set timer N, search ..., note ...). Configure an AI endpoint in Settings for full AI chat."
             q.contains("who are you") -> "I am PraiseJarvis, your Android assistant."
-            else -> "I received: \"$input\". No AI backend is configured/reachable (${err ?: "no endpoint"}). Try local commands: time, battery, open settings, open url https://..., set timer 60, search ... "
+            else -> "I received: \"$input\". No AI backend is configured/reachable (${err ?: "no endpoint"}). Try local commands or set an AI endpoint in Settings."
         }
     }
 }
