@@ -6,7 +6,7 @@ class AppPrefs(context: Context) {
     private val prefs = context.getSharedPreferences("praisejarvis_settings", Context.MODE_PRIVATE)
 
     var aiEndpoint: String
-        get() = prefs.getString("ai_endpoint", "") ?: ""
+        get() = prefs.getString("ai_endpoint", "https://text.pollinations.ai/openai") ?: "https://text.pollinations.ai/openai"
         set(value) = prefs.edit().putString("ai_endpoint", value).apply()
 
     var aiApiKey: String

@@ -35,7 +35,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     private val _busy = MutableStateFlow(false)
     val busy: StateFlow<Boolean> = _busy.asStateFlow()
 
-    private val _status = MutableStateFlow("Ready (offline local commands available)")
+    private val _status = MutableStateFlow("Ready (online AI configured, offline commands available)")
     val status: StateFlow<String> = _status.asStateFlow()
 
     init {

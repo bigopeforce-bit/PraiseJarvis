@@ -34,6 +34,7 @@ class HttpAiBackend(
                 if (key.isNotBlank()) setRequestProperty("Authorization", "Bearer $key")
             }
             val payload = JSONObject().apply {
+                put("model", "openai")
                 put("messages", JSONArray().apply {
                     messages.forEachIndexed { idx, m ->
                         put(JSONObject().apply {
