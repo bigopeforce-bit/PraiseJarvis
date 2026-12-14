@@ -116,6 +116,24 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 runCatching { appCtx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                     .fold(onSuccess = { "Opened web search for: $query" }, onFailure = { "Could not open search: ${it.message}" })
             }
+            q.startsWith("note ") -> {
+                val note = input.substringAfter("note ").trim()
+                kotlinx.coroutines.runBlocking { memory.save("note_${System.currentTimeMillis()}", note); memory.save("last_note", note) }
+                "Saved note locally: $note"
+            }
+            q == "last note" || q.contains("show note") -> {
+                val note = kotlinx.coroutines.runBlocking { memory.get("last_note") }
+                if (note.isNullOrBlank()) "No saved note yet." else "Last note: $note"
+            }
+            q.contains("daily briefing") || q.contains("briefing") -> {
+                val i = appCtx.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+                val level = i?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+                val scale = i?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
+                val pct = if (level >= 0 && scale > 0) level * 100 / scale else -1
+                val now = SimpleDateFormat("EEE, dd MMM yyyy HH:mm:ss", Locale.getDefault()).format(Date())
+                val lastNote = kotlinx.coroutines.runBlocking { memory.get("last_note") }
+                "Briefing: $now. Battery ${if (pct>=0) "$pct%" else "unknown"}. ${if (lastNote.isNullOrBlank()) "No saved notes." else "Last note: $lastNote"}"
+            }
             else -> null
         }
     }

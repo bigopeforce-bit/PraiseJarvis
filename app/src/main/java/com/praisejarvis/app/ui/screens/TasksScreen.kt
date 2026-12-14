@@ -122,6 +122,11 @@ fun TasksScreen() {
                 Button(onClick = { runCatching { context.startActivity(Intent(AlarmClock.ACTION_SET_TIMER).putExtra(AlarmClock.EXTRA_LENGTH, 60).putExtra(AlarmClock.EXTRA_MESSAGE, "PraiseJarvis timer").putExtra(AlarmClock.EXTRA_SKIP_UI, false)) }.onSuccess { status = "Opened timer intent." }.onFailure { status = "Failed: ${it.message}" } }) { Text("1-min timer") }
                 Button(onClick = { runCatching { cameraLauncher.launch(Intent(MediaStore.ACTION_IMAGE_CAPTURE)) }.onSuccess { status = "Opened camera." }.onFailure { status = "Failed: ${it.message}" } }) { Text("Camera") }
             }
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_DIAL)) }.onSuccess { status = "Opened dialer (no number/call placed)." }.onFailure { status = "Failed: ${it.message}" } }) { Text("Dialer") }
+                Button(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("sms:"))) }.onSuccess { status = "Opened SMS app (no message sent)." }.onFailure { status = "Failed: ${it.message}" } }) { Text("SMS") }
+            }
         }
         Spacer(Modifier.height(12.dp))
         Column(modifier = Modifier.fillMaxWidth().background(JarvisPanel, RoundedCornerShape(18.dp)).border(1.dp, JarvisPanelBorder, RoundedCornerShape(18.dp)).padding(16.dp)) {
